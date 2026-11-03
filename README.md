@@ -14,6 +14,18 @@ NEXUS is built to support:
 - an institutional console for operational review and audit trail inspection
 - deployment planning for AWS with reproducible infrastructure definitions
 
+## Repository map
+
+- `README.md` — operator-facing overview and setup
+- `REQUIREMENTS.md` — condensed functional requirements
+- `ARCHITECTURE.md` — system structure and boundaries
+- `DECISIONS.md` — key design decisions and tradeoffs
+- `THREAT_MODEL.md` — security assumptions and risks
+- `VERIFICATION.md` — how the system is validated
+- `RUNBOOKS.md` — recovery, deployment, and operator actions
+- `STATUS.md` — implemented vs deferred scope
+- `docs/` — mirrored documentation set for publishing and review
+
 ## What is implemented
 
 - Institutional bootstrap for institutions, users, tenants, and accounts
@@ -25,6 +37,7 @@ NEXUS is built to support:
 - Security controls for approval binding, tenant-aware access, and redaction
 - Terraform baseline for AWS deployment planning
 - Automated unit and workflow tests
+- Documentation pack for architecture, decisions, threat model, verification, runbooks, and status
 
 ## What is verified
 
@@ -47,6 +60,7 @@ Current verified coverage includes:
 - live blockchain test-network integration
 - OIDC provider hookup
 - paid AWS provisioning and production deployment
+- managed release artifacts for public distribution
 
 ## Quick start
 
@@ -68,3 +82,4 @@ python -m unittest discover -s tests -v
 - OIDC is designed as a pluggable boundary; local development can use the built-in session auth mode.
 - Blockchain adapters are isolated and optional; the first slice works without blockchain dependencies.
 - Use `python -m unittest discover -s tests -v` from the repository root; `discover` without `-s tests` will not find this repo's tests.
+- The repo keeps both root-level and `docs/` copies of the operational docs for convenience.
