@@ -2,11 +2,21 @@
 <img width="1536" height="1024" alt="file_0000000089348230b653fb4e98f28c73" src="https://github.com/user-attachments/assets/08c80fc5-f638-41fa-8d8c-fb16451b4971" />
 
 
+[![CI](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml/badge.svg)](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-0.2.0rc1-blue)
+![Status](https://img.shields.io/badge/Status-Local%20Simulation%20%26%20Engineering%20Validation-orange)
+![Production](https://img.shields.io/badge/Production%20Authorization-Not%20Granted-critical)
+![Live Connectivity](https://img.shields.io/badge/Live%20Connectivity-Blocked-critical)
+![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20in%20CI-4169E1?logo=postgresql&logoColor=white)
+![Terraform](https://img.shields.io/badge/IaC-Terraform-844FBA?logo=terraform&logoColor=white)
 ![Fintech](https://img.shields.io/badge/Fintech-0A2540)
 ![Blockchain](https://img.shields.io/badge/Blockchain-635BFF)
 ![Cybersecurity](https://img.shields.io/badge/Cybersecurity-006B75)
 ![AWS](https://img.shields.io/badge/AWS-232F3E?logo=amazonwebservices)
 ![ISO 20022](https://img.shields.io/badge/ISO_20022-005A9C)
+
+**Tags:** `nexus` · `digital-settlements` · `settlement-orchestration` · `institutional-finance` · `double-entry-accounting` · `transfer-controls` · `reconciliation` · `approval-workflows` · `tenant-isolation` · `iso-20022` · `blockchain` · `aws` · `terraform` · `postgresql` · `python`
 
 NEXUS is a software platform under development for institutional financial operations, transfer controls, and settlement orchestration. Its architecture addresses the coordination of internal accounting, policy decisions, approvals, provider execution, and reconciliation across banking and blockchain integration boundaries.
 
