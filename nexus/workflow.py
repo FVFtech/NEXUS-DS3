@@ -84,14 +84,14 @@ class WorkflowService:
                 return None
             if password_hash(password, row["password_salt"]) != row["password_hash"]:
                 return None
-            session_id = str(uuid4())
-            expires_at = (utc_now())
             from datetime import datetime, timedelta, timezone
+            session_id = str(uuid4())
+            issued_at = datetime.now(timezone.utc).isoformat()
             expires = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
-            token = new_session_token({"session_id": session_id, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "expires_at": expires}, self.settings.session_signing_key)
+            token = new_session_token({"session_id": session_id, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "issued_at": issued_at, "expires_at": expires}, self.settings.session_signing_key)
             with self.db.transaction() as conn2:
                 conn2.execute("INSERT INTO sessions (session_id, user_id, token_hash, expires_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?)", (session_id, row["user_id"], sha256_json(token), expires, utc_now(), None))
-            return {"token": token, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "expires_at": expires}
+            return {"token": token, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "issued_at": issued_at, "expires_at": expires}
 
     def _store_audit(self, conn, institution_id: str, actor_user_id: str | None, entity_type: str, entity_id: str, event_type: str, correlation_id: str, causation_id: str | None, before_json: str | None, after_json: str | None):
         conn.execute(

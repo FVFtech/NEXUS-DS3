@@ -6,11 +6,12 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from pathlib import Path
+from uuid import uuid4
 
 from .config import Settings
 from .db import Database
 from .domain import ApprovalDecision, Role
-from .security import parse_session_token
+from .security import parse_session_token, new_salt
 from .workflow import WorkflowService
 
 
@@ -77,7 +78,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/healthz":
             return self._json(200, {"ok": True})
         if path == "/login":
-            return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>Use POST /auth/login or the form below.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value='{settings.bootstrap_password}'><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
+            return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>Use POST /auth/login or the form below.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value=''><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
         session = self._session()
         if not session:
             return self._json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
