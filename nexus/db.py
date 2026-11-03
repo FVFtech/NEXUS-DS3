@@ -96,8 +96,26 @@ CREATE TABLE IF NOT EXISTS reservations (
   release_journal_id TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS provider_commands (
+  provider_command_id TEXT PRIMARY KEY,
+  transfer_intent_id TEXT NOT NULL REFERENCES transfer_intents(transfer_intent_id) ON DELETE CASCADE,
+  adapter_name TEXT NOT NULL,
+  command_kind TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  command_state TEXT NOT NULL,
+  lease_owner TEXT,
+  lease_token TEXT,
+  leased_until TEXT,
+  attempt_no INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(transfer_intent_id, attempt_no),
+  UNIQUE(adapter_name, request_hash)
+);
+
 CREATE TABLE IF NOT EXISTS provider_executions (
   provider_execution_id TEXT PRIMARY KEY,
+  provider_command_id TEXT NOT NULL REFERENCES provider_commands(provider_command_id) ON DELETE CASCADE,
   transfer_intent_id TEXT NOT NULL REFERENCES transfer_intents(transfer_intent_id) ON DELETE CASCADE,
   adapter_name TEXT NOT NULL,
   attempt_no INTEGER NOT NULL,
@@ -175,6 +193,18 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   revoked_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS inbox_messages (
+  inbox_message_id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  message_key TEXT NOT NULL,
+  message_type TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  processed_at TEXT,
+  processing_state TEXT NOT NULL,
+  UNIQUE(source, message_key, message_type)
 );
 
 CREATE TABLE IF NOT EXISTS outbox_messages (

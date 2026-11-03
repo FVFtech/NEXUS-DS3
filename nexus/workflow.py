@@ -19,6 +19,7 @@ class WorkflowService:
         self.policy = PolicyEngine()
         self.compliance = ComplianceEngine()
         self.adapter = DeterministicTestAdapter()
+        self._circuit_open = False
 
     def _reserved_account_name(self, source_name: str) -> str:
         return f"{source_name} Reserved"
@@ -99,11 +100,64 @@ class WorkflowService:
             (str(uuid4()), institution_id, actor_user_id, entity_type, entity_id, event_type, correlation_id, causation_id, before_json, after_json, utc_now()),
         )
 
-    def _get_user(self, conn, user_id: str):
-        row = conn.execute("SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
-        if not row:
-            raise LookupError("unknown user")
-        return row
+    def _mark_transfer_state(self, conn, transfer_intent_id: str, new_state: TransferState):
+        conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (new_state.value, utc_now(), transfer_intent_id))
+
+    def cancel_intent(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str, reason: str = "operator cancel") -> dict:
+        with self.db.transaction() as conn:
+            intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
+            if not intent:
+                raise LookupError("intent not found")
+            if intent["state"] in {TransferState.CONFIRMED.value, TransferState.RECONCILED.value}:
+                raise ValueError("intent already finalized")
+            conn.execute("UPDATE provider_commands SET command_state=?, updated_at=? WHERE transfer_intent_id=? AND command_state IN ('QUEUED', 'SENT')", ("DEAD_LETTER", utc_now(), transfer_intent_id))
+            self._mark_transfer_state(conn, transfer_intent_id, TransferState.CANCELLED)
+            conn.execute("INSERT OR IGNORE INTO compliance_cases (compliance_case_id, transfer_intent_id, type, severity, status, owner_queue, decision, evidence_refs_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (str(uuid4()), transfer_intent_id, "CANCELLED", "LOW", "CLOSED", "operations", reason, canonical_json([])))
+            self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "CANCELLED", correlation_id, None, None, canonical_json({"reason": reason}))
+            return {"state": TransferState.CANCELLED.value}
+
+    def _insert_inbox(self, conn, source: str, message_key: str, message_type: str, payload: dict) -> bool:
+        try:
+            conn.execute(
+                "INSERT INTO inbox_messages (inbox_message_id, source, message_key, message_type, payload_json, received_at, processed_at, processing_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (str(uuid4()), source, message_key, message_type, canonical_json(payload), utc_now(), None, "RECEIVED"),
+            )
+            return True
+        except Exception:
+            return False
+
+    def _record_outbox(self, conn, topic: str, aggregate_type: str, aggregate_id: str, payload: dict) -> None:
+        conn.execute(
+            "INSERT INTO outbox_messages (message_id, topic, aggregate_type, aggregate_id, payload_json, available_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (str(uuid4()), topic, aggregate_type, aggregate_id, canonical_json(payload), utc_now(), None),
+        )
+
+    def _provider_timeout_guard(self, conn, transfer_intent_id: str) -> bool:
+        row = conn.execute("SELECT provider_status FROM provider_executions WHERE transfer_intent_id=? ORDER BY attempt_no DESC LIMIT 1", (transfer_intent_id,)).fetchone()
+        return bool(row and row["provider_status"] == ProviderStatus.PENDING.value)
+
+    def _workflow_row(self, conn, transfer_intent_id: str):
+        return conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=?", (transfer_intent_id,)).fetchone()
+
+    def get_intent_state(self, transfer_intent_id: str) -> str:
+        with self.db.connect() as conn:
+            row = self._workflow_row(conn, transfer_intent_id)
+            if not row:
+                raise LookupError("intent not found")
+            return row["state"]
+
+    def resume_pending_workflows(self) -> int:
+        resumed = 0
+        with self.db.transaction() as conn:
+            rows = conn.execute("SELECT * FROM provider_executions WHERE provider_status IN (?, ?) ORDER BY created_at", (ProviderStatus.PENDING.value, ProviderStatus.UNKNOWN.value)).fetchall()
+            for row in rows:
+                intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=?", (row["transfer_intent_id"],)).fetchone()
+                if not intent:
+                    continue
+                if intent["state"] in {TransferState.EXTERNAL_PENDING.value, TransferState.UNKNOWN.value}:
+                    conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.EXTERNAL_PENDING.value, utc_now(), intent["transfer_intent_id"]))
+                    resumed += 1
+        return resumed
 
     def create_transfer_intent(self, institution_id: str, requestor_user_id: str, payload: dict, idempotency_key: str, correlation_id: str) -> dict:
         request_hash = sha256_json(payload)
@@ -190,23 +244,46 @@ class WorkflowService:
             intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
             if not intent:
                 raise LookupError("intent not found")
-            if intent["state"] not in {TransferState.RESERVED.value, TransferState.APPROVED.value, TransferState.VALIDATED.value}:
+            if intent["state"] not in {TransferState.RESERVED.value, TransferState.APPROVED.value, TransferState.VALIDATED.value, TransferState.EXTERNAL_PENDING.value, TransferState.SUBMISSION_PENDING.value}:
                 raise ValueError("intent not executable")
-            attempts = conn.execute("SELECT COALESCE(MAX(attempt_no), 0) AS n FROM provider_executions WHERE transfer_intent_id=?", (transfer_intent_id,)).fetchone()["n"]
+            existing_command = conn.execute("SELECT * FROM provider_commands WHERE transfer_intent_id=? ORDER BY attempt_no DESC LIMIT 1", (transfer_intent_id,)).fetchone()
+            if existing_command and existing_command["command_state"] in {"QUEUED", "SENT", "ACKED"} and delay_mode:
+                existing_exec = conn.execute("SELECT * FROM provider_executions WHERE provider_command_id=? ORDER BY created_at DESC LIMIT 1", (existing_command["provider_command_id"],)).fetchone()
+                return {
+                    "provider_command_id": existing_command["provider_command_id"],
+                    "provider_execution_id": existing_exec["provider_execution_id"] if existing_exec else None,
+                    "provider_reference": existing_exec["provider_reference"] if existing_exec else None,
+                    "provider_status": existing_exec["provider_status"] if existing_exec else ProviderStatus.PENDING.value,
+                }
+            attempts = conn.execute("SELECT COALESCE(MAX(attempt_no), 0) AS n FROM provider_commands WHERE transfer_intent_id=?", (transfer_intent_id,)).fetchone()["n"]
             attempt_no = int(attempts) + 1
+            command_id = str(uuid4())
+            request_hash = sha256_json({"intent": transfer_intent_id, "attempt": attempt_no, "adapter": self.adapter.capabilities.name})
+            now = utc_now()
+            conn.execute(
+                "INSERT INTO provider_commands (provider_command_id, transfer_intent_id, adapter_name, command_kind, request_hash, command_state, lease_owner, lease_token, leased_until, attempt_no, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (command_id, transfer_intent_id, self.adapter.capabilities.name, "payment", request_hash, "QUEUED", actor_user_id, correlation_id, now, attempt_no, now, now),
+            )
+            conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.SUBMISSION_PENDING.value, now, transfer_intent_id))
+            self._store_audit(conn, institution_id, actor_user_id, "provider_command", command_id, "COMMAND_QUEUED", correlation_id, None, None, canonical_json({"request_hash": request_hash, "attempt_no": attempt_no}))
             adapter_result = self.adapter.submit(intent, attempt_no=attempt_no, duplicate_mode=duplicate_mode, delay_mode=delay_mode)
             provider_execution_id = str(uuid4())
             provider_status = adapter_result["provider_status"]
             conn.execute(
-                "INSERT INTO provider_executions (provider_execution_id, transfer_intent_id, adapter_name, attempt_no, request_hash, provider_reference, provider_status, finality_evidence, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (provider_execution_id, transfer_intent_id, self.adapter.capabilities.name, attempt_no, adapter_result["request_hash"], adapter_result["provider_reference"], provider_status, adapter_result["finality_evidence"], utc_now()),
+                "INSERT INTO provider_executions (provider_execution_id, provider_command_id, transfer_intent_id, adapter_name, attempt_no, request_hash, provider_reference, provider_status, finality_evidence, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (provider_execution_id, command_id, transfer_intent_id, self.adapter.capabilities.name, attempt_no, adapter_result["request_hash"], adapter_result["provider_reference"], provider_status, adapter_result["finality_evidence"], utc_now()),
             )
+            conn.execute("UPDATE provider_commands SET command_state=?, updated_at=? WHERE provider_command_id=?", ("SENT", utc_now(), command_id))
             if provider_status == ProviderStatus.ACCEPTED.value:
                 conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.EXTERNAL_PENDING.value, utc_now(), transfer_intent_id))
+            elif provider_status == ProviderStatus.PENDING.value:
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.EXTERNAL_PENDING.value, utc_now(), transfer_intent_id))
+            elif provider_status == ProviderStatus.DELAYED.value:
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.SUBMITTED.value, utc_now(), transfer_intent_id))
             else:
                 conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.UNKNOWN.value, utc_now(), transfer_intent_id))
             self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "SUBMITTED", correlation_id, provider_execution_id, None, canonical_json(adapter_result))
-            return {"provider_execution_id": provider_execution_id, "provider_reference": adapter_result["provider_reference"], "provider_status": provider_status}
+            return {"provider_command_id": command_id, "provider_execution_id": provider_execution_id, "provider_reference": adapter_result["provider_reference"], "provider_status": provider_status}
 
     def ingest_receipt(self, institution_id: str, provider_execution_id: str, event_type: str, payload: dict, actor_user_id: str | None, correlation_id: str) -> dict:
         with self.db.transaction() as conn:
@@ -214,21 +291,30 @@ class WorkflowService:
             if not exec_row:
                 raise LookupError("execution not found")
             payload_hash = sha256_json(payload)
-            try:
-                conn.execute("INSERT INTO provider_receipts (provider_receipt_id, provider_execution_id, provider_reference, event_type, payload_hash, received_at) VALUES (?, ?, ?, ?, ?, ?)", (str(uuid4()), provider_execution_id, exec_row["provider_reference"], event_type, payload_hash, utc_now()))
-                duplicate = False
-            except Exception:
-                duplicate = True
-            if event_type in {"ack", "settled"}:
+            duplicate = not self._insert_inbox(conn, "webhook", exec_row["provider_reference"], event_type, payload)
+            if duplicate:
+                existing = conn.execute("SELECT * FROM provider_receipts WHERE provider_execution_id=? AND event_type=? ORDER BY received_at DESC LIMIT 1", (provider_execution_id, event_type)).fetchone()
+                if existing:
+                    return {"duplicate": True, "provider_reference": exec_row["provider_reference"], "event_type": event_type}
+            conn.execute("INSERT OR IGNORE INTO provider_receipts (provider_receipt_id, provider_execution_id, provider_reference, event_type, payload_hash, received_at) VALUES (?, ?, ?, ?, ?, ?)", (str(uuid4()), provider_execution_id, exec_row["provider_reference"], event_type, payload_hash, utc_now()))
+            if event_type in {"ack", "accepted"}:
                 conn.execute("UPDATE provider_executions SET provider_status=?, finality_evidence=? WHERE provider_execution_id=?", (ProviderStatus.ACCEPTED.value, payload.get("finality_evidence", "webhook"), provider_execution_id))
-                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.CONFIRMED.value, utc_now(), exec_row["transfer_intent_id"]))
-                if event_type == "settled":
-                    self.ledger.post_batch(conn, institution_id, str(uuid4()), [
-                        {"account_id": exec_row["transfer_intent_id"], "direction": "debit", "amount_minor": 0, "currency": "USD"},
-                        {"account_id": exec_row["transfer_intent_id"], "direction": "credit", "amount_minor": 0, "currency": "USD"},
-                    ], "receipt", provider_execution_id)
+                self._mark_transfer_state(conn, exec_row["transfer_intent_id"], TransferState.EXTERNAL_PENDING)
+            elif event_type == "settled":
+                conn.execute("UPDATE provider_executions SET provider_status=?, finality_evidence=? WHERE provider_execution_id=?", (ProviderStatus.ACCEPTED.value, payload.get("finality_evidence", "settled"), provider_execution_id))
+                self._mark_transfer_state(conn, exec_row["transfer_intent_id"], TransferState.CONFIRMED)
+                self._record_outbox(conn, "settlement.observed", "provider_execution", provider_execution_id, {"provider_execution_id": provider_execution_id, "transfer_intent_id": exec_row["transfer_intent_id"], "provider_reference": exec_row["provider_reference"], "observed_state": "CONFIRMED"})
+            elif event_type in {"reject", "failed", "timeout", "cancelled"}:
+                conn.execute("UPDATE provider_executions SET provider_status=?, finality_evidence=? WHERE provider_execution_id=?", (ProviderStatus.REJECTED.value, payload.get("reason", event_type), provider_execution_id))
+                self._mark_transfer_state(conn, exec_row["transfer_intent_id"], TransferState.REVIEW_REQUIRED)
+                conn.execute("INSERT OR IGNORE INTO compliance_cases (compliance_case_id, transfer_intent_id, type, severity, status, owner_queue, decision, evidence_refs_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (str(uuid4()), exec_row["transfer_intent_id"], "AMBIGUOUS_PROVIDER_OUTCOME", "HIGH", "OPEN", "operations", None, canonical_json([provider_execution_id])))
+                self._record_outbox(conn, "review.required", "provider_execution", provider_execution_id, {"provider_execution_id": provider_execution_id, "transfer_intent_id": exec_row["transfer_intent_id"], "provider_reference": exec_row["provider_reference"], "reason": payload.get("reason", event_type)})
+            else:
+                conn.execute("UPDATE provider_executions SET provider_status=?, finality_evidence=? WHERE provider_execution_id=?", (ProviderStatus.UNKNOWN.value, payload.get("reason", event_type), provider_execution_id))
+                self._mark_transfer_state(conn, exec_row["transfer_intent_id"], TransferState.UNKNOWN)
+            conn.execute("UPDATE inbox_messages SET processed_at=?, processing_state=? WHERE source=? AND message_key=? AND message_type=?", (utc_now(), "PROCESSED", "webhook", exec_row["provider_reference"], event_type))
             self._store_audit(conn, institution_id, actor_user_id, "provider_execution", provider_execution_id, f"RECEIPT_{event_type.upper()}", correlation_id, None, None, canonical_json(payload))
-            return {"duplicate": duplicate, "provider_reference": exec_row["provider_reference"], "event_type": event_type}
+            return {"duplicate": False, "provider_reference": exec_row["provider_reference"], "event_type": event_type}
 
     def reconcile(self, institution_id: str, actor_user_id: str, correlation_id: str) -> list[dict]:
         with self.db.transaction() as conn:
