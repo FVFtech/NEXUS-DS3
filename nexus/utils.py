@@ -8,6 +8,8 @@ import hmac
 import json
 from typing import Any
 
+SENSITIVE_KEYS = {"password", "passwd", "secret", "client_secret", "session_token", "token", "api_key", "private_key", "signature", "session_signing_key"}
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -50,3 +52,24 @@ def sign_payload(payload: str, key: str) -> str:
 def verify_signature(payload: str, signature: str, key: str) -> bool:
     expected = sign_payload(payload, key)
     return hmac.compare_digest(expected, signature)
+
+
+def redact_sensitive(value: Any) -> Any:
+    if isinstance(value, dict):
+        redacted = {}
+        for key, item in value.items():
+            key_str = str(key)
+            lower = key_str.lower()
+            if any(token in lower for token in SENSITIVE_KEYS):
+                redacted[key_str] = "[REDACTED]"
+            elif lower in {"email", "user_email"} and isinstance(item, str) and "@" in item:
+                name, _, domain = item.partition("@")
+                redacted[key_str] = f"{name}@[REDACTED]"
+            else:
+                redacted[key_str] = redact_sensitive(item)
+        return redacted
+    if isinstance(value, list):
+        return [redact_sensitive(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(redact_sensitive(item) for item in value)
+    return value

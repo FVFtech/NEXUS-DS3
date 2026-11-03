@@ -27,12 +27,22 @@ CREATE TABLE IF NOT EXISTS institutions (
 CREATE TABLE IF NOT EXISTS users (
   user_id TEXT PRIMARY KEY,
   institution_id TEXT NOT NULL REFERENCES institutions(institution_id) ON DELETE CASCADE,
+  tenant_id TEXT,
   email TEXT NOT NULL,
   role TEXT NOT NULL,
   password_salt TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   status TEXT NOT NULL,
   UNIQUE(institution_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS tenants (
+  tenant_id TEXT PRIMARY KEY,
+  institution_id TEXT NOT NULL REFERENCES institutions(institution_id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(institution_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS accounts (

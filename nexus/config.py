@@ -13,6 +13,7 @@ class Settings:
     bootstrap_password: str
     bootstrap_role: str = "Admin"
     app_name: str = "NEXUS"
+    environment: str = "dev"
     timezone: str = "UTC"
     allow_dev_session_login: bool = True
     openid_issuer: str | None = None
@@ -28,6 +29,7 @@ class Settings:
             bootstrap_password=os.getenv("NEXUS_BOOTSTRAP_PASSWORD", "demo-password"),
             bootstrap_role=os.getenv("NEXUS_BOOTSTRAP_ROLE", "Admin"),
             app_name=os.getenv("NEXUS_APP_NAME", "NEXUS"),
+            environment=os.getenv("NEXUS_ENVIRONMENT", "dev"),
             timezone=os.getenv("NEXUS_TIMEZONE", "UTC"),
             allow_dev_session_login=os.getenv("NEXUS_ALLOW_DEV_SESSION_LOGIN", "1") not in {"0", "false", "False"},
             openid_issuer=os.getenv("NEXUS_OIDC_ISSUER"),

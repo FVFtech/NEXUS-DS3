@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from pathlib import Path
@@ -13,6 +14,7 @@ from .db import Database
 from .domain import ApprovalDecision, Role
 from .security import parse_session_token, new_salt
 from .workflow import WorkflowService
+from .utils import redact_sensitive
 
 
 settings = Settings.from_env()
@@ -27,7 +29,8 @@ def html_page(title: str, body: str) -> bytes:
 
 
 def layout(title: str, user_email: str, role: str, content: str) -> bytes:
-    return html_page(title, f"<div class='top'><div><strong>{settings.app_name}</strong> <span class='muted'>| institutional dual-rail OS</span></div><div class='muted'>{user_email} · {role}</div></div><div class='wrap'><aside class='nav'><a href='/dashboard'>Dashboard</a><a href='/ledger'>Ledger</a><a href='/audit'>Audit</a><a href='/ops'>Ops</a><a href='/login'>Login</a></aside><main class='main'>{content}</main></div>")
+    env = getattr(settings, "environment", "dev")
+    return html_page(title, f"<div class='top'><div><strong>{settings.app_name}</strong> <span class='muted'>| institutional dual-rail OS</span></div><div class='muted'>{env} · {user_email} · {role}</div></div><div class='wrap'><aside class='nav'><a href='/dashboard'>Dashboard</a><a href='/ledger'>Ledger</a><a href='/audit'>Audit</a><a href='/ops'>Ops</a><a href='/tenants'>Tenants</a><a href='/login'>Login</a></aside><main class='main'>{content}</main></div>")
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -53,9 +56,18 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _session(self):
         header = self.headers.get("Authorization")
-        if not header or not header.startswith("Bearer "):
+        token = None
+        if header and header.startswith("Bearer "):
+            token = header.removeprefix("Bearer ").strip()
+        else:
+            cookie_header = self.headers.get("Cookie", "")
+            if cookie_header:
+                cookies = SimpleCookie()
+                cookies.load(cookie_header)
+                if "nexus_token" in cookies:
+                    token = cookies["nexus_token"].value
+        if not token:
             return None
-        token = header.removeprefix("Bearer ").strip()
         claims = parse_session_token(token, settings.session_signing_key)
         if not claims:
             return None
@@ -78,13 +90,13 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/healthz":
             return self._json(200, {"ok": True})
         if path == "/login":
-            return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>Use POST /auth/login or the form below.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value=''><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
+            return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>OIDC-ready auth boundary; use POST /auth/login or the form below in local mode.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value=''><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
         session = self._session()
         if not session:
             return self._json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
         if path == "/dashboard":
             data = svc.dashboard(session["claims"].institution_id)
-            body = ["<h1>Dashboard</h1>", f"<div class='card'><strong>Transfers</strong><h2>{len(data['intents'])}</h2></div>", f"<div class='card'><strong>Approvals</strong><h2>{len(data['approvals'])}</h2></div>", f"<div class='card'><strong>Audit</strong><h2>{len(data['audits'])}</h2></div>", "<div class='card'><table><tr><th>ID</th><th>Status</th><th>Amount</th><th>Currency</th><th>Updated</th></tr>"]
+            body = ["<h1>Dashboard</h1>", f"<div class='card'><div class='tag'>Data provenance</div><p class='muted'>Live API data from the primary application database.</p><p><strong>Environment:</strong> {getattr(settings, 'environment', 'dev')}</p><p><strong>Freshness:</strong> refreshed on request</p><p><strong>Integration status:</strong> connected</p><p><strong>Synthetic data:</strong> demo seeding only</p></div>", f"<div class='card'><strong>Transfers</strong><h2>{len(data['intents'])}</h2></div>", f"<div class='card'><strong>Approvals</strong><h2>{len(data['approvals'])}</h2></div>", f"<div class='card'><strong>Audit</strong><h2>{len(data['audits'])}</h2></div>", "<div class='card'><table><tr><th>ID</th><th>Status</th><th>Amount</th><th>Currency</th><th>Updated</th></tr>"]
             for i in data['intents']:
                 body.append(f"<tr><td><a href='/transfer-intents/{i['transfer_intent_id']}'>{i['transfer_intent_id'][:8]}</a></td><td>{i['state']}</td><td>{i['amount_minor']}</td><td>{i['currency']}</td><td>{i['updated_at']}</td></tr>")
             body.append("</table></div>")
@@ -106,8 +118,20 @@ class RequestHandler(BaseHTTPRequestHandler):
             body.append("</table></div>")
             return self._html(200, layout("Audit", session["user"]["email"], session["user"]["role"], ''.join(body)))
         if path == "/ops":
-            body = "<h1>Operations</h1><div class='card'><h2>Health</h2><p>API healthy</p></div><div class='card'><h2>Security</h2><p class='muted'>Role-based authorization, audit trail, session tokens</p></div><div class='card'><h2>Recovery</h2><p class='muted'>Use reconciliation reruns and audit export for incident follow-up</p></div>"
+            with db.connect() as conn:
+                provider_count = conn.execute("SELECT COUNT(*) AS n FROM provider_executions").fetchone()["n"]
+                exceptions = conn.execute("SELECT COUNT(*) AS n FROM reconciliation_records WHERE match_status<>'MATCHED'").fetchone()["n"]
+                cases = conn.execute("SELECT COUNT(*) AS n FROM compliance_cases WHERE status='OPEN'").fetchone()["n"]
+            body = f"<h1>Operations</h1><div class='card'><h2>Health</h2><p>API healthy</p><p class='muted'>Environment: {getattr(settings, 'environment', 'dev')}</p></div><div class='card'><h2>Provider status</h2><p>{provider_count} executions recorded</p></div><div class='card'><h2>Blockchain status</h2><p class='muted'>Deterministic adapter only until a production integration is authorized</p></div><div class='card'><h2>Compliance review cases</h2><p>{cases} open cases</p></div><div class='card'><h2>Reconciliation exceptions</h2><p>{exceptions} recorded exceptions</p></div><div class='card'><h2>Security incidents and audit evidence</h2><p class='muted'>Audit trail, immutable journal, and evidence export are available</p></div><div class='card'><h2>Recovery actions</h2><p class='muted'>Rollback task definitions, pause consumers, and restore from backup or PITR if needed</p></div>"
             return self._html(200, layout("Ops", session["user"]["email"], session["user"]["role"], body))
+        if path == "/tenants":
+            with db.connect() as conn:
+                tenants = conn.execute("SELECT * FROM tenants WHERE institution_id=? ORDER BY name", (session["claims"].institution_id,)).fetchall()
+            body = ["<h1>Tenants</h1><div class='card'><table><tr><th>ID</th><th>Name</th><th>Status</th></tr>"]
+            for t in tenants:
+                body.append(f"<tr><td>{t['tenant_id'][:8]}</td><td>{t['name']}</td><td>{t['status']}</td></tr>")
+            body.append("</table></div>")
+            return self._html(200, layout("Tenants", session["user"]["email"], session["user"]["role"], ''.join(body)))
         if path.startswith("/transfer-intents/"):
             transfer_id = path.rsplit("/", 1)[-1]
             with db.connect() as conn:
@@ -144,12 +168,19 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not session:
             return self._json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})
         if path == "/bootstrap":
+            if session["user"]["role"] not in {Role.ADMIN.value}:
+                return self._json(403, {"error": "forbidden"})
             return self._json(200, svc.seed_demo())
         if path == "/institutions":
             if session["user"]["role"] not in {Role.ADMIN.value}:
                 return self._json(403, {"error": "forbidden"})
             payload = json.loads(raw or b"{}")
             return self._json(200, {"institution_id": svc.create_institution(payload["name"], payload["default_currency"], payload["jurisdiction"], payload.get("custody_mode", False))})
+        if path == "/tenants":
+            if session["user"]["role"] not in {Role.ADMIN.value}:
+                return self._json(403, {"error": "forbidden"})
+            payload = json.loads(raw or b"{}")
+            return self._json(200, {"tenant_id": svc.create_tenant(payload["institution_id"], payload["name"], payload.get("status", "ACTIVE"))})
         if path == "/users":
             if session["user"]["role"] not in {Role.ADMIN.value}:
                 return self._json(403, {"error": "forbidden"})
@@ -165,7 +196,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path.startswith("/transfer-intents/") and path.endswith("/approve"):
             transfer_id = path.split("/")[2]
             payload = json.loads(raw or b"{}")
-            return self._json(200, svc.approve(session["claims"].institution_id, transfer_id, session["claims"].user_id, ApprovalDecision(payload["decision"]), payload["reason"], payload["policy_snapshot_id"], correlation_id=transfer_id))
+            return self._json(200, svc.approve(session["claims"].institution_id, transfer_id, session["claims"].user_id, ApprovalDecision(payload["decision"]), payload["reason"], payload["policy_snapshot_id"], correlation_id=transfer_id, approval_digest=payload.get("approval_digest")))
         if path.startswith("/transfer-intents/") and path.endswith("/reserve"):
             transfer_id = path.split("/")[2]
             return self._json(200, svc.reserve_funds(session["claims"].institution_id, transfer_id, session["claims"].user_id, correlation_id=transfer_id))
