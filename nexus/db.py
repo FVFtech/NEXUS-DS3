@@ -71,8 +71,27 @@ CREATE TABLE IF NOT EXISTS policy_snapshots (
   inputs_json TEXT NOT NULL,
   decision TEXT NOT NULL,
   reasons_json TEXT NOT NULL,
+  approving_principals_json TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routing_quotes (
+  routing_quote_id TEXT PRIMARY KEY,
+  transfer_intent_id TEXT NOT NULL REFERENCES transfer_intents(transfer_intent_id) ON DELETE CASCADE,
+  policy_snapshot_id TEXT NOT NULL REFERENCES policy_snapshots(policy_snapshot_id),
+  route_id TEXT NOT NULL,
+  provider_name TEXT NOT NULL,
+  quote_version TEXT NOT NULL,
+  quote_fresh INTEGER NOT NULL,
+  fee_minor INTEGER NOT NULL,
+  liquidity_available_minor INTEGER NOT NULL,
+  risk_rating TEXT NOT NULL,
+  selected INTEGER NOT NULL,
+  reasons_json TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(transfer_intent_id, route_id, quote_version)
 );
 
 CREATE TABLE IF NOT EXISTS approvals (
