@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="grid">
+  <div class="card"><div class="tag">Transfers</div><h2>{{ data.intents|length }}</h2><div class="muted">Recent transfer intents</div></div>
+  <div class="card"><div class="tag">Approvals</div><h2>{{ data.approvals|length }}</h2><div class="muted">Recent approval actions</div></div>
+  <div class="card"><div class="tag">Audit</div><h2>{{ data.audits|length }}</h2><div class="muted">Recent immutable events</div></div>
+</div>
+<div class="card">
+  <h2>Recent transfer intents</h2>
+  <table>
+    <tr><th>ID</th><th>Status</th><th>Amount</th><th>Currency</th><th>Updated</th></tr>
+    {% for i in data.intents %}
+      <tr><td><a href="/transfer-intents/{{ i.transfer_intent_id }}">{{ i.transfer_intent_id[:8] }}</a></td><td>{{ i.state }}</td><td>{{ i.amount_minor }}</td><td>{{ i.currency }}</td><td>{{ i.updated_at }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

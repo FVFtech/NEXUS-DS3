@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit</h1>
+<div class="card">
+  <table>
+    <tr><th>Time</th><th>Type</th><th>Entity</th><th>Event</th><th>Correlation</th></tr>
+    {% for a in audits %}
+      <tr><td>{{ a.created_at }}</td><td>{{ a.entity_type }}</td><td>{{ a.entity_id[:8] }}</td><td>{{ a.event_type }}</td><td>{{ a.correlation_id }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

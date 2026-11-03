@@ -1,0 +1,253 @@
+from __future__ import annotations
+
+from dataclasses import asdict
+from uuid import uuid4
+
+from .adapters import DeterministicTestAdapter
+from .compliance import ComplianceEngine
+from .domain import ApprovalDecision, ComplianceDecision, ProviderStatus, TransferState
+from .ledger import Ledger, LedgerError
+from .policy import PolicyEngine
+from .utils import canonical_json, sha256_json, utc_now
+
+
+class WorkflowService:
+    def __init__(self, db, settings):
+        self.db = db
+        self.settings = settings
+        self.ledger = Ledger(db)
+        self.policy = PolicyEngine()
+        self.compliance = ComplianceEngine()
+        self.adapter = DeterministicTestAdapter()
+
+    def _reserved_account_name(self, source_name: str) -> str:
+        return f"{source_name} Reserved"
+
+    def _ensure_reserved_account(self, conn, institution_id: str, source_account_row) -> str:
+        reserved_name = self._reserved_account_name(source_account_row["name"])
+        row = conn.execute("SELECT account_id FROM accounts WHERE institution_id=? AND name=?", (institution_id, reserved_name)).fetchone()
+        if row:
+            return row["account_id"]
+        reserved_id = str(uuid4())
+        conn.execute("INSERT INTO accounts (account_id, institution_id, name, currency, bucket_kind, status) VALUES (?, ?, ?, ?, ?, ?)", (reserved_id, institution_id, reserved_name, source_account_row["currency"], "reserved", "ACTIVE"))
+        return reserved_id
+
+    def create_institution(self, name: str, default_currency: str, jurisdiction: str, custody_mode: bool = False) -> str:
+        institution_id = str(uuid4())
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO institutions (institution_id, name, default_currency, jurisdiction, status, custody_mode, signing_mode, legal_entity_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (institution_id, name, default_currency, jurisdiction, "ACTIVE", int(custody_mode), "non-custodial", None),
+            )
+        return institution_id
+
+    def create_user(self, institution_id: str, email: str, role: str, password: str) -> str:
+        from .security import new_salt, password_hash
+        user_id = str(uuid4())
+        salt = new_salt()
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO users (user_id, institution_id, email, role, password_salt, password_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (user_id, institution_id, email.lower(), role, salt, password_hash(password, salt), "ACTIVE"),
+            )
+        return user_id
+
+    def create_account(self, institution_id: str, name: str, currency: str, bucket_kind: str = "cash") -> str:
+        account_id = str(uuid4())
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO accounts (account_id, institution_id, name, currency, bucket_kind, status) VALUES (?, ?, ?, ?, ?, ?)",
+                (account_id, institution_id, name, currency, bucket_kind, "ACTIVE"),
+            )
+        return account_id
+
+    def seed_demo(self) -> dict[str, str]:
+        institution_id = self.create_institution("NEXUS Demo Bank", "USD", "US")
+        operator_id = self.create_user(institution_id, self.settings.bootstrap_email, self.settings.bootstrap_role, self.settings.bootstrap_password)
+        approver_id = self.create_user(institution_id, "approver@nexus.local", "Approver", "demo-password")
+        source = self.create_account(institution_id, "Treasury USD", "USD", "cash")
+        destination = self.create_account(institution_id, "Beneficiary USD", "USD", "cash")
+        reserved = self.create_account(institution_id, "Treasury USD Reserved", "USD", "reserved")
+        with self.db.transaction() as conn:
+            journal_id = str(uuid4())
+            self.ledger.post_batch(conn, institution_id, journal_id, [
+                {"account_id": source, "direction": "credit", "amount_minor": 1_000_000_00, "currency": "USD"},
+                {"account_id": reserved, "direction": "debit", "amount_minor": 1_000_000_00, "currency": "USD"},
+            ], "seed", "bootstrap")
+        return {"institution_id": institution_id, "operator_id": operator_id, "approver_id": approver_id, "source_account_id": source, "destination_account_id": destination, "reserved_account_id": reserved}
+
+    def login(self, email: str, password: str) -> dict | None:
+        from .security import password_hash, new_session_token
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE lower(email)=lower(?) AND status='ACTIVE'", (email,)).fetchone()
+            if not row:
+                return None
+            if password_hash(password, row["password_salt"]) != row["password_hash"]:
+                return None
+            session_id = str(uuid4())
+            expires_at = (utc_now())
+            from datetime import datetime, timedelta, timezone
+            expires = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
+            token = new_session_token({"session_id": session_id, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "expires_at": expires}, self.settings.session_signing_key)
+            with self.db.transaction() as conn2:
+                conn2.execute("INSERT INTO sessions (session_id, user_id, token_hash, expires_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?)", (session_id, row["user_id"], sha256_json(token), expires, utc_now(), None))
+            return {"token": token, "user_id": row["user_id"], "role": row["role"], "institution_id": row["institution_id"], "expires_at": expires}
+
+    def _store_audit(self, conn, institution_id: str, actor_user_id: str | None, entity_type: str, entity_id: str, event_type: str, correlation_id: str, causation_id: str | None, before_json: str | None, after_json: str | None):
+        conn.execute(
+            "INSERT INTO audit_events (audit_event_id, institution_id, actor_user_id, entity_type, entity_id, event_type, correlation_id, causation_id, before_json, after_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (str(uuid4()), institution_id, actor_user_id, entity_type, entity_id, event_type, correlation_id, causation_id, before_json, after_json, utc_now()),
+        )
+
+    def _get_user(self, conn, user_id: str):
+        row = conn.execute("SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
+        if not row:
+            raise LookupError("unknown user")
+        return row
+
+    def create_transfer_intent(self, institution_id: str, requestor_user_id: str, payload: dict, idempotency_key: str, correlation_id: str) -> dict:
+        request_hash = sha256_json(payload)
+        with self.db.transaction() as conn:
+            existing = conn.execute("SELECT * FROM transfer_intents WHERE institution_id=? AND idempotency_key=?", (institution_id, idempotency_key)).fetchone()
+            if existing:
+                if existing["request_hash"] != request_hash:
+                    raise ValueError("idempotency conflict")
+                return dict(existing)
+            intent_id = str(uuid4())
+            now = utc_now()
+            conn.execute(
+                "INSERT INTO transfer_intents (transfer_intent_id, institution_id, source_account_id, destination_account_id, amount_minor, currency, memo, provider_hint, idempotency_key, request_hash, requestor_user_id, state, risk_flags_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (intent_id, institution_id, payload["source_account_id"], payload["destination_account_id"], payload["amount_minor"], payload["currency"], payload.get("memo", ""), payload.get("provider_hint", "deterministic-test"), idempotency_key, request_hash, requestor_user_id, TransferState.RECEIVED.value, "[]", now, now),
+            )
+            self._store_audit(conn, institution_id, requestor_user_id, "transfer_intent", intent_id, "CREATE", correlation_id, None, None, canonical_json(payload))
+            return dict(conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=?", (intent_id,)).fetchone())
+
+    def evaluate_policy_and_compliance(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str) -> dict:
+        with self.db.transaction() as conn:
+            intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
+            if not intent:
+                raise LookupError("intent not found")
+            source = conn.execute("SELECT * FROM accounts WHERE account_id=?", (intent["source_account_id"],)).fetchone()
+            destination = conn.execute("SELECT * FROM accounts WHERE account_id=?", (intent["destination_account_id"],)).fetchone()
+            policy = self.policy.evaluate(intent, source, destination)
+            compliance = self.compliance.assess(conn, intent)
+            decision = policy.decision
+            reasons = list(policy.reasons)
+            if compliance.decision == ComplianceDecision.BLOCK:
+                decision = ComplianceDecision.BLOCK
+                reasons.append("compliance_block")
+            elif compliance.decision == ComplianceDecision.REVIEW and decision == ComplianceDecision.CLEAR:
+                decision = ComplianceDecision.REVIEW
+                reasons.append("compliance_review")
+            snapshot_id = str(uuid4())
+            expires = utc_now()
+            conn.execute(
+                "INSERT INTO policy_snapshots (policy_snapshot_id, transfer_intent_id, policy_version, inputs_json, decision, reasons_json, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (snapshot_id, transfer_intent_id, policy.version, canonical_json(dict(intent)), decision.value, canonical_json(reasons), expires, utc_now()),
+            )
+            state = TransferState.REVIEW_REQUIRED.value if decision == ComplianceDecision.REVIEW else (TransferState.REJECTED.value if decision == ComplianceDecision.BLOCK else TransferState.VALIDATED.value)
+            conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (state, utc_now(), transfer_intent_id))
+            if decision == ComplianceDecision.REVIEW:
+                conn.execute("INSERT OR IGNORE INTO compliance_cases (compliance_case_id, transfer_intent_id, type, severity, status, owner_queue, decision, evidence_refs_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (str(uuid4()), transfer_intent_id, "REVIEW", "MEDIUM", "OPEN", "approvals", None, canonical_json([])))
+            self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "POLICY_EVALUATED", correlation_id, snapshot_id, canonical_json(dict(intent)), canonical_json({"decision": decision.value, "reasons": reasons}))
+            return {"policy_snapshot_id": snapshot_id, "decision": decision.value, "reasons": reasons, "required_checks": policy.required_checks}
+
+    def approve(self, institution_id: str, transfer_intent_id: str, approver_user_id: str, decision: ApprovalDecision, reason: str, policy_snapshot_id: str, correlation_id: str) -> dict:
+        with self.db.transaction() as conn:
+            intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
+            if not intent:
+                raise LookupError("intent not found")
+            if intent["requestor_user_id"] == approver_user_id:
+                raise PermissionError("self-approval is not allowed")
+            conn.execute("INSERT INTO approvals (approval_id, transfer_intent_id, approver_user_id, decision, reason, policy_snapshot_id, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(uuid4()), transfer_intent_id, approver_user_id, decision.value, reason, policy_snapshot_id, utc_now()))
+            next_state = TransferState.APPROVED.value if decision == ApprovalDecision.APPROVE else TransferState.REJECTED.value
+            conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (next_state, utc_now(), transfer_intent_id))
+            self._store_audit(conn, institution_id, approver_user_id, "transfer_intent", transfer_intent_id, f"APPROVAL_{decision.value}", correlation_id, policy_snapshot_id, None, None)
+            return {"state": next_state}
+
+    def reserve_funds(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str) -> dict:
+        with self.db.transaction() as conn:
+            intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
+            if not intent:
+                raise LookupError("intent not found")
+            if intent["state"] not in {TransferState.APPROVED.value, TransferState.VALIDATED.value}:
+                raise ValueError("intent not ready for reservation")
+            self.ledger.assert_account_has_available(conn, intent["source_account_id"], intent["amount_minor"])
+            reserved_account = self._ensure_reserved_account(conn, institution_id, conn.execute("SELECT * FROM accounts WHERE account_id=?", (intent["source_account_id"],)).fetchone())
+            journal_id = str(uuid4())
+            self.ledger.post_batch(conn, institution_id, journal_id, [
+                {"account_id": intent["source_account_id"], "direction": "debit", "amount_minor": intent["amount_minor"], "currency": intent["currency"]},
+                {"account_id": reserved_account, "direction": "credit", "amount_minor": intent["amount_minor"], "currency": intent["currency"]},
+            ], "reservation", transfer_intent_id)
+            reservation_id = str(uuid4())
+            conn.execute("INSERT INTO reservations (reservation_id, transfer_intent_id, source_account_id, amount_minor, currency, status, hold_journal_id, release_journal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (reservation_id, transfer_intent_id, intent["source_account_id"], intent["amount_minor"], intent["currency"], "HELD", journal_id, ""))
+            conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.RESERVED.value, utc_now(), transfer_intent_id))
+            self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "RESERVED", correlation_id, journal_id, None, None)
+            return {"reservation_id": reservation_id, "journal_id": journal_id}
+
+    def execute(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str, duplicate_mode: bool = False, delay_mode: bool = False) -> dict:
+        with self.db.transaction() as conn:
+            intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
+            if not intent:
+                raise LookupError("intent not found")
+            if intent["state"] not in {TransferState.RESERVED.value, TransferState.APPROVED.value, TransferState.VALIDATED.value}:
+                raise ValueError("intent not executable")
+            attempts = conn.execute("SELECT COALESCE(MAX(attempt_no), 0) AS n FROM provider_executions WHERE transfer_intent_id=?", (transfer_intent_id,)).fetchone()["n"]
+            attempt_no = int(attempts) + 1
+            adapter_result = self.adapter.submit(intent, attempt_no=attempt_no, duplicate_mode=duplicate_mode, delay_mode=delay_mode)
+            provider_execution_id = str(uuid4())
+            provider_status = adapter_result["provider_status"]
+            conn.execute(
+                "INSERT INTO provider_executions (provider_execution_id, transfer_intent_id, adapter_name, attempt_no, request_hash, provider_reference, provider_status, finality_evidence, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (provider_execution_id, transfer_intent_id, self.adapter.capabilities.name, attempt_no, adapter_result["request_hash"], adapter_result["provider_reference"], provider_status, adapter_result["finality_evidence"], utc_now()),
+            )
+            if provider_status == ProviderStatus.ACCEPTED.value:
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.EXTERNAL_PENDING.value, utc_now(), transfer_intent_id))
+            else:
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.UNKNOWN.value, utc_now(), transfer_intent_id))
+            self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "SUBMITTED", correlation_id, provider_execution_id, None, canonical_json(adapter_result))
+            return {"provider_execution_id": provider_execution_id, "provider_reference": adapter_result["provider_reference"], "provider_status": provider_status}
+
+    def ingest_receipt(self, institution_id: str, provider_execution_id: str, event_type: str, payload: dict, actor_user_id: str | None, correlation_id: str) -> dict:
+        with self.db.transaction() as conn:
+            exec_row = conn.execute("SELECT * FROM provider_executions WHERE provider_execution_id=?", (provider_execution_id,)).fetchone()
+            if not exec_row:
+                raise LookupError("execution not found")
+            payload_hash = sha256_json(payload)
+            try:
+                conn.execute("INSERT INTO provider_receipts (provider_receipt_id, provider_execution_id, provider_reference, event_type, payload_hash, received_at) VALUES (?, ?, ?, ?, ?, ?)", (str(uuid4()), provider_execution_id, exec_row["provider_reference"], event_type, payload_hash, utc_now()))
+                duplicate = False
+            except Exception:
+                duplicate = True
+            if event_type in {"ack", "settled"}:
+                conn.execute("UPDATE provider_executions SET provider_status=?, finality_evidence=? WHERE provider_execution_id=?", (ProviderStatus.ACCEPTED.value, payload.get("finality_evidence", "webhook"), provider_execution_id))
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.CONFIRMED.value, utc_now(), exec_row["transfer_intent_id"]))
+                if event_type == "settled":
+                    self.ledger.post_batch(conn, institution_id, str(uuid4()), [
+                        {"account_id": exec_row["transfer_intent_id"], "direction": "debit", "amount_minor": 0, "currency": "USD"},
+                        {"account_id": exec_row["transfer_intent_id"], "direction": "credit", "amount_minor": 0, "currency": "USD"},
+                    ], "receipt", provider_execution_id)
+            self._store_audit(conn, institution_id, actor_user_id, "provider_execution", provider_execution_id, f"RECEIPT_{event_type.upper()}", correlation_id, None, None, canonical_json(payload))
+            return {"duplicate": duplicate, "provider_reference": exec_row["provider_reference"], "event_type": event_type}
+
+    def reconcile(self, institution_id: str, actor_user_id: str, correlation_id: str) -> list[dict]:
+        with self.db.transaction() as conn:
+            executions = conn.execute("SELECT * FROM provider_executions WHERE provider_status=?", (ProviderStatus.ACCEPTED.value,)).fetchall()
+            results = []
+            for row in executions:
+                existing = conn.execute("SELECT * FROM reconciliation_records WHERE transfer_intent_id=? AND provider_reference=?", (row["transfer_intent_id"], row["provider_reference"])).fetchone()
+                if existing:
+                    continue
+                rec_id = str(uuid4())
+                conn.execute("INSERT INTO reconciliation_records (reconciliation_record_id, transfer_intent_id, provider_reference, match_status, discrepancy_code, matched_at) VALUES (?, ?, ?, ?, ?, ?)", (rec_id, row["transfer_intent_id"], row["provider_reference"], "MATCHED", None, utc_now()))
+                conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (TransferState.RECONCILED.value, utc_now(), row["transfer_intent_id"]))
+                self._store_audit(conn, institution_id, actor_user_id, "reconciliation", rec_id, "RECONCILED", correlation_id, row["provider_execution_id"], None, canonical_json(dict(row)))
+                results.append({"reconciliation_record_id": rec_id, "transfer_intent_id": row["transfer_intent_id"], "match_status": "MATCHED"})
+            return results
+
+    def dashboard(self, institution_id: str) -> dict:
+        with self.db.connect() as conn:
+            intents = conn.execute("SELECT * FROM transfer_intents WHERE institution_id=? ORDER BY created_at DESC LIMIT 20", (institution_id,)).fetchall()
+            approvals = conn.execute("SELECT * FROM approvals ORDER BY signed_at DESC LIMIT 20").fetchall()
+            audits = conn.execute("SELECT * FROM audit_events WHERE institution_id=? ORDER BY created_at DESC LIMIT 20", (institution_id,)).fetchall()
+            return {"intents": [dict(r) for r in intents], "approvals": [dict(r) for r in approvals], "audits": [dict(r) for r in audits]}

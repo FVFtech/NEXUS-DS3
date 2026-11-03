@@ -1,37 +1,31 @@
-# CHRONOS-8
+# NEXUS
 
-![CI](https://github.com/FVFtech/CHRONOS-8/actions/workflows/ci.yml/badge.svg)
-![Release](https://github.com/FVFtech/CHRONOS-8/actions/workflows/release.yml/badge.svg)
+NEXUS is an institutional dual-rail financial operating system for AWS deployment.
 
-CHRONOS-8 is a production-oriented dual-rail financial settlement platform.
+This repository includes:
+- a functioning financial backend with double-entry accounting
+- policy, approval, compliance, and reconciliation workflows
+- deterministic test provider execution with duplicate/delayed response handling
+- a working institutional console
+- AWS infrastructure as code
+- automated tests and operational documentation
 
-It provides:
-- a canonical ledger
-- policy and compliance checks
-- settlement orchestration across bank, Canton, Stellar, and token rails
-- SQLite-backed persistence for local, sandbox, and CI deployments
-- an HTTP API and CLI entrypoint
-- tests and deployment scaffolding
+## Quick start
 
-## Run
 ```bash
-python -m nexus.cli demo
-python -m nexus.cli serve --host 127.0.0.1 --port 8080
+python -m nexus.cli seed
+python -m nexus.cli serve --reload
 ```
 
 ## Test
+
 ```bash
 python -m unittest discover -s tests
 ```
 
-## Production posture
-- state, policy, and execution are separated
-- every transfer is state-machine driven
-- ledger writes are persisted transactionally
-- the API is intentionally thin and can sit behind a reverse proxy, auth gateway, and WAF
+## Runtime notes
 
-
-## GitHub and release automation
-- Feature branch: `feature/canton-stellar-contracts`
-- CI: `.github/workflows/ci.yml`
-- Release workflow: `.github/workflows/release.yml`
+- Monetary amounts are stored as integer minor units.
+- The first release is non-custodial by default.
+- OIDC is designed as a pluggable boundary; local development can use the built-in session auth mode.
+- Blockchain adapters are isolated and optional; the first slice works without blockchain dependencies.

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ settings.app_name }}{% if title %} - {{ title }}{% endif %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin:0; background:#0b1220; color:#e5eefc; }
+    a { color:#8cc4ff; text-decoration:none; }
+    .top { background:#101a31; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #22304d; }
+    .wrap { display:grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 58px); }
+    .nav { background:#0f1728; padding:18px; border-right:1px solid #22304d; }
+    .nav a { display:block; padding:8px 0; }
+    .main { padding:20px; }
+    .card { background:#101a31; border:1px solid #22304d; border-radius:12px; padding:16px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid #22304d; vertical-align:top; }
+    .tag { background:#1d3358; border-radius:999px; padding:3px 9px; font-size:12px; display:inline-block; }
+    .muted { color:#9bb0d3; }
+    input, select, button, textarea { width:100%; box-sizing:border-box; padding:10px; border-radius:10px; border:1px solid #2f446b; background:#0b1220; color:#e5eefc; }
+    button { background:#2c6bcf; border:none; cursor:pointer; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    .success { color:#93f7b4; }
+    .warn { color:#ffd16d; }
+    .error { color:#ff9090; }
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><strong>{{ settings.app_name }}</strong> <span class="muted">| institutional dual-rail OS</span></div>
+  <div class="muted">{{ session.user.email if session else 'guest' }} · {{ session.user.role if session else '' }}</div>
+</div>
+<div class="wrap">
+  <aside class="nav">
+    <a href="/dashboard">Dashboard</a>
+    <a href="/ledger">Ledger</a>
+    <a href="/audit">Audit</a>
+    <a href="/ops">Ops</a>
+    <a href="/login">Login</a>
+  </aside>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

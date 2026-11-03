@@ -3,9 +3,9 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .venv/
-dist/
+.env
+var/
+*.sqlite3
+*.db
 build/
-*.egg-info/
-.DS_Store
-project-nexus-repo.zip
-var/nexus.db
+dist/

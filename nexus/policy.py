@@ -1,35 +1,34 @@
 from __future__ import annotations
 
-from decimal import Decimal
+from dataclasses import dataclass
 
-from .compliance import ComplianceEngine
-from .domain import Account, PolicyDecision, PolicyDecisionType, TransferIntent
+from .domain import ComplianceDecision
+
+
+@dataclass(slots=True)
+class PolicyResult:
+    version: str
+    decision: ComplianceDecision
+    reasons: list[str]
+    required_checks: list[str]
+
 
 class PolicyEngine:
-    def __init__(self, compliance: ComplianceEngine, auto_approve_limit: Decimal = Decimal("250000"), hard_deny_limit: Decimal = Decimal("1000000")) -> None:
-        self.compliance = compliance
-        self.auto_approve_limit = auto_approve_limit
-        self.hard_deny_limit = hard_deny_limit
+    def __init__(self, version: str = "v1"):
+        self.version = version
 
-    def evaluate(self, intent: TransferIntent, source: Account, destination: Account) -> PolicyDecision:
+    def evaluate(self, intent_row, source_account_row, destination_account_row) -> PolicyResult:
         reasons: list[str] = []
-        compliance = self.compliance.screen(intent, source, destination)
-        reasons.extend(compliance.reasons)
-
-        if intent.amount <= 0:
-            return PolicyDecision(PolicyDecisionType.DENY, ["amount must be positive"], intent.rail_preference or "bank", compliance)
-        if source.account_id == destination.account_id:
-            return PolicyDecision(PolicyDecisionType.DENY, ["source and destination must differ"], intent.rail_preference or "bank", compliance)
-        if source.asset != intent.asset or destination.asset != intent.asset:
-            return PolicyDecision(PolicyDecisionType.DENY, ["asset mismatch"], intent.rail_preference or "bank", compliance)
-        if not source.can_send:
-            return PolicyDecision(PolicyDecisionType.DENY, ["source cannot send"], intent.rail_preference or "bank", compliance)
-        if not destination.can_receive:
-            return PolicyDecision(PolicyDecisionType.DENY, ["destination cannot receive"], intent.rail_preference or "bank", compliance)
-        if intent.amount > self.hard_deny_limit:
-            return PolicyDecision(PolicyDecisionType.DENY, ["amount exceeds hard limit"], intent.rail_preference or "bank", compliance)
-        rail_hint = intent.rail_preference or ("chain" if intent.metadata.get("use_chain") else "bank")
-        if compliance.review_required or intent.amount > self.auto_approve_limit:
-            reasons.append("manual review threshold reached")
-            return PolicyDecision(PolicyDecisionType.HOLD, reasons, rail_hint, compliance)
-        return PolicyDecision(PolicyDecisionType.ALLOW, reasons, rail_hint, compliance)
+        required: list[str] = []
+        decision = ComplianceDecision.CLEAR
+        if intent_row["currency"] != source_account_row["currency"] or intent_row["currency"] != destination_account_row["currency"]:
+            return PolicyResult(self.version, ComplianceDecision.BLOCK, ["currency mismatch"], ["review_currency_mismatch"])
+        if intent_row["amount_minor"] <= 0:
+            return PolicyResult(self.version, ComplianceDecision.BLOCK, ["amount must be positive"], ["validate_amount"])
+        if intent_row["amount_minor"] >= 100_000_00:
+            decision = ComplianceDecision.REVIEW
+            reasons.append("amount exceeds auto-clear threshold")
+            required.append("approver_review")
+        if intent_row["source_account_id"] == intent_row["destination_account_id"]:
+            return PolicyResult(self.version, ComplianceDecision.BLOCK, ["source and destination must differ"], ["check_accounts"])
+        return PolicyResult(self.version, decision, reasons, required)

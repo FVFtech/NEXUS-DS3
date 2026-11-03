@@ -1,0 +1,15 @@
+services:
+  nexus:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      NEXUS_DATABASE_PATH: /var/lib/nexus/nexus.sqlite3
+      NEXUS_SESSION_SIGNING_KEY: dev-only-change-me
+      NEXUS_BOOTSTRAP_PASSWORD: demo-password
+      NEXUS_BOOTSTRAP_EMAIL: operator@nexus.local
+      NEXUS_BOOTSTRAP_ROLE: Admin
+    volumes:
+      - nexus-data:/var/lib/nexus
+volumes:
+  nexus-data:
