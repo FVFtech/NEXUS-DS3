@@ -26,3 +26,9 @@ python -m unittest discover -s tests
 - every transfer is state-machine driven
 - ledger writes are persisted transactionally
 - the API is intentionally thin and can sit behind a reverse proxy, auth gateway, and WAF
+
+
+## GitHub and release automation
+- Feature branch: `feature/canton-stellar-contracts`
+- CI: `.github/workflows/ci.yml`
+- Release workflow: `.github/workflows/release.yml`
