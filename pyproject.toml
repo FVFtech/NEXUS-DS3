@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "project-nexus"
+version = "0.2.0"
+description = "Project Nexus dual-rail financial settlement platform"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Hermes Agent"}]
+dependencies = []
+
+[project.scripts]
+nexus = "nexus.cli:main"
+
+[tool.setuptools]
+packages = ["nexus", "nexus.rails"]

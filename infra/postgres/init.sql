@@ -1,0 +1,2 @@
+-- Placeholder init script for the Nexus PostgreSQL environment.
+-- The canonical schema is defined in /schemas/ledger.sql.
