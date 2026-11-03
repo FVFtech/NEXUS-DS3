@@ -4,6 +4,7 @@
 1. Copy `.env.example` to `.env`.
 2. Run `python -m nexus.cli seed`.
 3. Start server: `python -m nexus.cli serve`.
+4. Open the console at `http://127.0.0.1:8000/dashboard` after logging in.
 
 ## Transfer failure
 - Check intent state.

@@ -9,6 +9,7 @@ This repository includes:
 - a working institutional console
 - AWS infrastructure as code
 - automated tests and operational documentation
+- a non-custodial default posture with explicit custody boundaries
 
 ## Quick start
 
