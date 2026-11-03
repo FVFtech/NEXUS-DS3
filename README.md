@@ -1,6 +1,18 @@
 # NEXUS
 
-NEXUS is an institutional dual-rail financial operating system for AWS deployment.
+NEXUS is an institutional financial operating system for dual-rail transfer, control, and settlement workflows on AWS.
+It is designed for regulated environments that need exact-money accounting, policy enforcement, auditability, and clear operational boundaries between internal records and external rails.
+
+## Institutional scope
+
+NEXUS is built to support:
+- institutions with tenant-isolated operating domains
+- authorized users with role-scoped access
+- exact-value transfer intents and double-entry accounting
+- policy, compliance, approval, execution, and reconciliation gates
+- deterministic provider adapters with duplicate and delayed response handling
+- an institutional console for operational review and audit trail inspection
+- deployment planning for AWS with reproducible infrastructure definitions
 
 ## What is implemented
 
