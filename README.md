@@ -1,5 +1,8 @@
 # CHRONOS-8
 
+![CI](https://github.com/FVFtech/CHRONOS-8/actions/workflows/ci.yml/badge.svg)
+![Release](https://github.com/FVFtech/CHRONOS-8/actions/workflows/release.yml/badge.svg)
+
 CHRONOS-8 is a production-oriented dual-rail financial settlement platform.
 
 It provides:
