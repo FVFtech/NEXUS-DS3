@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Ledger</h1>
+<div class="card">
+  <table>
+    <tr><th>Account</th><th>Name</th><th>Currency</th><th>Bucket</th><th>Status</th></tr>
+    {% for a in accounts %}
+      <tr><td>{{ a.account_id[:8] }}</td><td>{{ a.name }}</td><td>{{ a.currency }}</td><td>{{ a.bucket_kind }}</td><td>{{ a.status }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

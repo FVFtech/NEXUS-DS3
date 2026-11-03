@@ -1,40 +1,90 @@
+
+from __future__ import annotations
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from threading import Thread
 
-from nexus.api_server import serve
+from nexus import api as api_mod
+from nexus.api import RequestHandler
 from nexus.config import Settings
+from nexus.db import Database
+from nexus.workflow import WorkflowService
+from http.server import ThreadingHTTPServer
+
 
 class ApiTests(unittest.TestCase):
-    def test_health_and_transfer(self):
-        with tempfile.TemporaryDirectory() as d:
-            db = Path(d) / "nexus.db"
-            settings = Settings(host="127.0.0.1", port=0, database_url=f"sqlite:///{db}", demo_seed=True)
-            server = serve(settings, background=True)
-            try:
-                url = f"http://{server.server_address[0]}:{server.server_address[1]}"
-                with urlopen(url + "/healthz", timeout=5) as resp:
-                    self.assertEqual(resp.status, 200)
-                    payload = json.loads(resp.read().decode())
-                    self.assertTrue(payload["ok"])
-                body = json.dumps({
-                    "source_account_id": "treasury-usd",
-                    "destination_account_id": "partner-usd",
-                    "asset": "USD",
-                    "amount": "50.00",
-                    "rail_preference": "bank",
-                    "metadata": {"travel_rule_complete": True},
-                }).encode()
-                req = Request(url + "/v1/transfer-intents", data=body, method="POST", headers={"Content-Type": "application/json"})
-                with urlopen(req, timeout=5) as resp:
-                    self.assertEqual(resp.status, 200)
-                    data = json.loads(resp.read().decode())
-                    self.assertEqual(data["state"], "FINALIZED")
-            finally:
-                server.shutdown()
-                server.server_close()
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        test_settings = Settings(
+            database_path=Path(self.tmp.name) / "nexus.sqlite3",
+            session_signing_key="test-key",
+            bootstrap_email="operator@nexus.local",
+            bootstrap_password="demo-password",
+            bootstrap_role="Admin",
+        )
+        test_db = Database(test_settings)
+        test_svc = WorkflowService(test_db, test_settings)
+        test_svc.seed_demo()
+        api_mod.settings = test_settings
+        api_mod.db = test_db
+        api_mod.svc = test_svc
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), RequestHandler)
+        self.thread = Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        login = self._post_json("/auth/login", {"email": "operator@nexus.local", "password": "demo-password"})
+        approver_login = self._post_json("/auth/login", {"email": "approver@nexus.local", "password": "demo-password"})
+        self.token = login["token"]
+        self.approver_token = approver_login["token"]
 
-if __name__ == "__main__":
-    unittest.main()
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def _post_json(self, path, payload, headers=None):
+        req = Request(self.base + path, data=json.dumps(payload).encode(), method="POST", headers={"Content-Type": "application/json", **(headers or {})})
+        with urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read().decode())
+
+    def _get(self, path, headers=None):
+        req = Request(self.base + path, headers=headers or {})
+        with urlopen(req, timeout=10) as resp:
+            return resp.status, resp.read().decode()
+
+    def test_dashboard_and_transfer_flow(self):
+        auth = {"Authorization": f"Bearer {self.token}"}
+        approver_auth = {"Authorization": f"Bearer {self.approver_token}"}
+        with api_mod.db.connect() as conn:
+            institution_id = conn.execute("SELECT institution_id FROM institutions LIMIT 1").fetchone()["institution_id"]
+            source_id = conn.execute("SELECT account_id FROM accounts WHERE name='Treasury USD' LIMIT 1").fetchone()["account_id"]
+            destination_id = conn.execute("SELECT account_id FROM accounts WHERE name='Beneficiary USD' LIMIT 1").fetchone()["account_id"]
+        create = self._post_json("/transfer-intents", {
+            "institution_id": institution_id,
+            "source_account_id": source_id,
+            "destination_account_id": destination_id,
+            "amount_minor": 1500,
+            "currency": "USD",
+            "memo": "invoice-2001",
+            "provider_hint": "deterministic-test",
+            "idempotency_key": "api-idem-1",
+        }, headers=auth)
+        intent_id = create["transfer_intent_id"]
+        ev = self._post_json(f"/transfer-intents/{intent_id}/evaluate", {}, headers=auth)
+        ap = self._post_json(f"/transfer-intents/{intent_id}/approve", {"decision": "APPROVE", "reason": "ok", "policy_snapshot_id": ev["policy_snapshot_id"]}, headers=approver_auth)
+        rs = self._post_json(f"/transfer-intents/{intent_id}/reserve", {}, headers=auth)
+        ex = self._post_json(f"/transfer-intents/{intent_id}/execute", {}, headers=auth)
+        self.assertEqual(ex["provider_status"], "ACCEPTED")
+        self.assertEqual(self._get("/dashboard", headers=auth)[0], 200)
+        self.assertEqual(self._get("/ledger", headers=auth)[0], 200)
+        self.assertEqual(self._get("/audit", headers=auth)[0], 200)
+
+    def test_unauthorized_denied(self):
+        with self.assertRaises(HTTPError) as ctx:
+            self._get("/dashboard")
+        self.assertEqual(ctx.exception.code, 401)

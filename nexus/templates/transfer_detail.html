@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Transfer {{ intent.transfer_intent_id[:8] }}</h1>
+  <p class="muted">State: <strong>{{ intent.state }}</strong> · Requestor: {{ intent.requestor_user_id }}</p>
+  <p>Source {{ intent.source_account_id }} → Destination {{ intent.destination_account_id }}</p>
+  <p>Amount minor units: {{ intent.amount_minor }} {{ intent.currency }}</p>
+</div>
+<div class="card">
+  <h2>Audit trail</h2>
+  {% for a in audit %}
+    <div style="margin-bottom:12px">
+      <div><strong>{{ a.event_type }}</strong> · {{ a.created_at }}</div>
+      <div class="muted">Actor {{ a.actor_user_id or 'system' }} · correlation {{ a.correlation_id }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

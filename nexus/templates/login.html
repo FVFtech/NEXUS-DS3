@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Login</h1>
+  <p class="muted">Use the API /auth/login endpoint for a session token. For local demos, seed data is available via <code>python -m nexus.cli seed</code>.</p>
+  <form method="post" action="/auth/login-ui">
+    <div class="row">
+      <div><label>Email</label><input name="email" value="{{ settings.bootstrap_email }}"></div>
+      <div><label>Password</label><input name="password" type="password" value="{{ settings.bootstrap_password }}"></div>
+    </div>
+    <div style="margin-top:12px"><button type="submit">Sign in</button></div>
+  </form>
+</div>
+{% endblock %}

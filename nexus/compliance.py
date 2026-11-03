@@ -1,26 +1,30 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from uuid import uuid4
 
-from .domain import Account, ComplianceResult, TransferIntent
+from .domain import ComplianceDecision
+from .utils import utc_now
+
+
+@dataclass(slots=True)
+class ComplianceResult:
+    decision: ComplianceDecision
+    type: str
+    severity: str
+    owner_queue: str
+    evidence_refs: list[str]
+    case_id: str | None = None
+
 
 class ComplianceEngine:
-    def __init__(self, travel_rule_threshold: Decimal = Decimal("1000")) -> None:
-        self.travel_rule_threshold = travel_rule_threshold
-
-    def screen(self, intent: TransferIntent, source: Account, destination: Account) -> ComplianceResult:
-        reasons: list[str] = []
-        if intent.metadata.get("sanctions_hit"):
-            return ComplianceResult(False, False, ["sanctions hit"])
-        if source.status != "ACTIVE":
-            return ComplianceResult(False, False, ["source account inactive"])
-        if destination.status != "ACTIVE":
-            return ComplianceResult(False, False, ["destination account inactive"])
-        if intent.amount >= self.travel_rule_threshold and not intent.metadata.get("travel_rule_complete", False):
-            reasons.append("travel rule packet required")
-            return ComplianceResult(True, True, reasons)
-        if intent.metadata.get("manual_review", False):
-            reasons.append("manual review requested")
-            return ComplianceResult(True, True, reasons)
-        return ComplianceResult(True, False, reasons)
+    def assess(self, conn, intent_row) -> ComplianceResult:
+        evidence = []
+        if "sanctions" in (intent_row["memo"] or "").lower():
+            case_id = str(uuid4())
+            conn.execute(
+                "INSERT INTO compliance_cases (compliance_case_id, transfer_intent_id, type, severity, status, owner_queue, decision, evidence_refs_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (case_id, intent_row["transfer_intent_id"], "SANCTIONS", "HIGH", "OPEN", "compliance-queue", None, "[]"),
+            )
+            return ComplianceResult(ComplianceDecision.REVIEW, "SANCTIONS", "HIGH", "compliance-queue", evidence, case_id)
+        return ComplianceResult(ComplianceDecision.CLEAR, "NONE", "LOW", "compliance-queue", evidence)
