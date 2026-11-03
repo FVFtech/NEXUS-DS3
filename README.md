@@ -1,4 +1,7 @@
 # NEXUS
+<img width="1536" height="1024" alt="file_0000000089348230b653fb4e98f28c73" src="https://github.com/user-attachments/assets/08c80fc5-f638-41fa-8d8c-fb16451b4971" />
+
+
 ![Fintech](https://img.shields.io/badge/Fintech-0A2540)
 ![Blockchain](https://img.shields.io/badge/Blockchain-635BFF)
 ![Cybersecurity](https://img.shields.io/badge/Cybersecurity-006B75)
