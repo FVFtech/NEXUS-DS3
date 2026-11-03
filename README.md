@@ -8,92 +8,88 @@
 ![AWS](https://img.shields.io/badge/AWS-232F3E?logo=amazonwebservices)
 ![ISO 20022](https://img.shields.io/badge/ISO_20022-005A9C)
 
-NEXUS is an institutional financial operating system for dual-rail transfer, control, and settlement workflows on AWS.
-It is designed for regulated environments that need exact-money accounting, policy enforcement, auditability, and clear operational boundaries between internal records and external rails.
+NEXUS is a software platform under development for institutional financial operations, transfer controls, and settlement orchestration. Its architecture addresses the coordination of internal accounting, policy decisions, approvals, provider execution, and reconciliation across banking and blockchain integration boundaries.
 
-## Institutional scope
+The platform is designed for organizations that require precise monetary records, tenant-scoped access, traceable decisions, and explicit separation between internal workflow state and externally confirmed outcomes. The repository includes a local implementation, deterministic provider adapters, an operations console, automated tests, and an AWS infrastructure planning baseline.
+Current operating scope: local simulation and engineering validation. Live financial connectivity, production identity integration, cloud operational qualification, and external approvals remain subject to the documented readiness gates. Technology badges identify areas of scope; they do not represent certification, provider participation, or production authorization.
 
-NEXUS is built to support:
-- institutions with tenant-isolated operating domains
-- authorized users with role-scoped access
-- exact-value transfer intents and double-entry accounting
-- policy, compliance, approval, execution, and reconciliation gates
-- deterministic provider adapters with duplicate and delayed response handling
-- an institutional console for operational review and audit trail inspection
-- deployment planning for AWS with reproducible infrastructure definitions
+Institutional operating model
+NEXUS organizes financial workflows around controlled transitions and accountable operational ownership:
+Domain	Repository scope
+Institutional administration	Bootstrap of institutions, users, tenants, and accounts
+Accounting	Integer minor-unit monetary representations and double-entry accounting
+Transfer orchestration	Policy, compliance, approval, reservation, execution, and reconciliation gates
+Provider coordination	Deterministic adapters with duplicate-request and delayed-response handling
+Operational oversight	Institutional console with server-side authorization and audit-trail inspection
+Security controls	Approval binding, tenant-aware access, and redaction controls
+Infrastructure	Terraform baseline for AWS deployment planning
+Engineering assurance	Automated unit and workflow tests with supporting operational documentation
 
-## Repository map
 
-- `README.md` — operator-facing overview and setup
-- `REQUIREMENTS.md` — condensed functional requirements
-- `ARCHITECTURE.md` — system structure and boundaries
-- `DECISIONS.md` — key design decisions and tradeoffs
-- `THREAT_MODEL.md` — security assumptions and risks
-- `VERIFICATION.md` — how the system is validated
-- `RUNBOOKS.md` — recovery, deployment, and operator actions
-- `STATUS.md` — implemented vs deferred scope
-- `docs/` — mirrored documentation set for publishing and review
-- [External dependency register](docs/EXTERNAL_DEPENDENCIES.md) — evidence, limitations and next external actions for all 11 dependencies
-- [Readiness gates](docs/READINESS.md) and [Phase 7 report](docs/PHASE7_REPORT.md) — scoped qualification checks and current dependency statuses
-- [Compliance requirement contracts](docs/COMPLIANCE_REQUIREMENTS.md) — 49 evidence requirements and unsigned agreement/review templates for EXT-01 through EXT-11
+Architecture and trust boundaries
+The architecture separates institutional records and authorization decisions from external execution. Internal accounting entries and workflow transitions must not be interpreted as confirmation of bank settlement, blockchain finality, or legal discharge.
 
-## What is implemented
+Provider adapters form explicit integration boundaries. The current deterministic adapters and payment/blockchain stubs support repeatable local validation; they do not establish connectivity to a participating institution or live network. Blockchain adapters are optional, and the initial workflow can operate without blockchain dependencies.
 
-- Institutional bootstrap for institutions, users, tenants, and accounts
-- Exact-money transfer workflow with double-entry accounting
-- Policy, compliance, approval, reservation, execution, and reconciliation gates
-- Duplicate-request and delayed-response handling for provider execution
-- Deterministic test adapter for the first vertical slice
-- Institutional console with server-side authorization
-- Security controls for approval binding, tenant-aware access, and redaction
-- Terraform baseline for AWS deployment planning
-- Automated unit and workflow tests
-- Documentation pack for architecture, decisions, threat model, verification, runbooks, and status
+The intended operating posture is non-custodial. Actual custody responsibilities, signing authority, administrative contract permissions, and recovery arrangements must be determined for each intended deployment and supported by the required governance evidence.
 
-## What is verified
+See [Architecture](ARCHITECTURE.md), [Design Decisions](DECISIONS.md), and [Threat Model](THREAT_MODEL.md) for the detailed structure, assumptions, and tradeoffs.
+Implementation and readiness
+The supplied repository documentation describes the following implemented scope:
+- Institutional bootstrap and exact-money transfer workflows.
+- Double-entry accounting and staged operational gates.
+- Duplicate-request and delayed-provider-response handling.
+- A deterministic adapter for the initial vertical slice.
+- An institutional console with server-side access controls.
+- Approval-binding, tenant-aware access, and redaction controls.
+- An AWS Terraform planning baseline and automated tests.
+- Architecture, verification, recovery, and operational documentation.
+Implementation status is distinct from external qualification. The following capabilities remain deferred or gated:
+Capability	Required qualification
+Live bank rails and ISO 20022 connectivity	Applicable provider participation, agreements, credentials, integration, and certification
+Live blockchain connectivity	Implemented network integrations, network-specific validation, and applicable contract and signer reviews
+Production browser authentication	Intended identity-provider tenant configuration and complete OIDC qualification
+AWS provisioning and operation	Separate deployment authorization, target-account validation, and applicable recovery, failover, and load testing
+Production screening and regulated issuance	Applicable vendor arrangements, legal determinations, and required approvals
+Independent security assurance	Relevant penetration testing and independent contract or proving-system reviews where those components are in scope
+Public release distribution	Managed release artifacts and applicable release acceptance
 
-The current test suite passes with:
 
-```bash
-python -m unittest discover -s tests -v
-```
-
-Current verified coverage includes:
-- core workflow and accounting invariants
-- console access control and provenance display
-- approval binding and redaction controls
-- phase 10 vertical slice end-to-end
-- adapter contract checks for payment and blockchain stubs
-
-## What is deferred
-
-- live bank-provider sandbox integration
-- live blockchain test-network integration
-- OIDC provider hookup
-- paid AWS provisioning and production deployment
-- managed release artifacts for public distribution
-
-## Quick start
-
-```bash
+The [External Dependency Register](docs/EXTERNAL_DEPENDENCIES.md) tracks all 11 external dependencies, their evidence gaps, and required next actions. The [Readiness Gates](docs/READINESS.md) and [Phase 7 Report](docs/PHASE7_REPORT.md) define scoped checks and dependency status. The [Compliance Requirement Contracts](docs/COMPLIANCE_REQUIREMENTS.md) document 49 evidence requirements and unsigned agreement or review templates; templates do not establish executed agreements or approvals.
+Local operation
+Run the following commands from the repository root in a prepared Python environment:
 python -m nexus.cli seed
 python -m nexus.cli serve --reload
-```
-
-## Local verification
-
-```bash
+Consult the repository configuration and [Runbooks](RUNBOOKS.md) for environment preparation and operational procedures.
+Runtime constraints
+- Supported environment labels are dev, development, local, test, and ci. Other labels fail before database initialization.
+- Setting NEXUS_ALLOW_DEV_SESSION_LOGIN=0 disables local password login. It does not configure or enable an OIDC provider.
+- Local session authentication is a development facility. Production identity integration remains a separate qualification requirement.
+- External qualification evidence cannot substitute for missing integration or storage implementations.
+- Monetary amounts are represented as integer minor units.
+Verification
+Execute the repository test suite with:
 python -m unittest discover -s tests -v
-```
+Use the explicit -s tests argument; discovery without it does not locate this repository's tests.
 
-## Runtime notes
+The existing documentation identifies test coverage for core workflow and accounting invariants, console access control and provenance display, approval binding and redaction, the Phase 10 vertical slice, and payment/blockchain stub adapter contracts.
 
-- This build supports local simulation (`dev`, `development`, `local`, `test`, `ci`) only; other environment labels fail before database initialization. External qualification cannot replace missing integration/storage implementations.
-- `NEXUS_ALLOW_DEV_SESSION_LOGIN=0` disables local password login; it does not enable an OIDC provider.
+Coverage descriptions are not evidence of a successful run for a particular commit. Retain actual command output, results, and the tested revision when reporting verification. This README revision does not assert a newly executed test result. Local test success does not establish live-provider acceptance, independent security assurance, or production readiness.
 
-- Monetary amounts are stored as integer minor units.
-- The default posture is non-custodial.
-- OIDC is designed as a pluggable boundary; local development can use the built-in session auth mode.
-- Blockchain adapters are isolated and optional; the first slice works without blockchain dependencies.
-- Use `python -m unittest discover -s tests -v` from the repository root; `discover` without `-s tests` will not find this repo's tests.
-- The repo keeps both root-level and `docs/` copies of the operational docs for convenience.
+See [Verification](VERIFICATION.md) for validation procedures and [Status](STATUS.md) for implemented and deferred scope.
+Documentation index
+Document	Purpose
+[Requirements](REQUIREMENTS.md)	Condensed functional requirements
+[Architecture](ARCHITECTURE.md)	System structure and trust boundaries
+[Design Decisions](DECISIONS.md)	Material choices and tradeoffs
+[Threat Model](THREAT_MODEL.md)	Security assumptions, threats, and risks
+[Verification](VERIFICATION.md)	Validation procedures and evidence
+[Runbooks](RUNBOOKS.md)	Recovery, deployment, and operator procedures
+[Status](STATUS.md)	Implemented and deferred scope
+[External Dependencies](docs/EXTERNAL_DEPENDENCIES.md)	External actions, limitations, and evidence gaps
+[Readiness Gates](docs/READINESS.md)	Scoped qualification conditions
+[Phase 7 Report](docs/PHASE7_REPORT.md)	Phase-specific qualification and dependency reporting
+[Compliance Requirement Contracts](docs/COMPLIANCE_REQUIREMENTS.md)	Evidence requirements and unsigned review templates
+
+
+The repository retains root-level and docs/ copies of operational documentation. Keep corresponding copies aligned when updating shared content.
