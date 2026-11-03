@@ -43,16 +43,25 @@ class WorkflowService:
             )
         return institution_id
 
-    def create_user(self, institution_id: str, email: str, role: str, password: str) -> str:
+    def create_user(self, institution_id: str, email: str, role: str, password: str, tenant_id: str | None = None) -> str:
         from .security import new_salt, password_hash
         user_id = str(uuid4())
         salt = new_salt()
         with self.db.transaction() as conn:
             conn.execute(
-                "INSERT INTO users (user_id, institution_id, email, role, password_salt, password_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (user_id, institution_id, email.lower(), role, salt, password_hash(password, salt), "ACTIVE"),
+                "INSERT INTO users (user_id, institution_id, tenant_id, email, role, password_salt, password_hash, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (user_id, institution_id, tenant_id, email.lower(), role, salt, password_hash(password, salt), "ACTIVE"),
             )
         return user_id
+
+    def create_tenant(self, institution_id: str, name: str, status: str = "ACTIVE") -> str:
+        tenant_id = str(uuid4())
+        with self.db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO tenants (tenant_id, institution_id, name, status, created_at) VALUES (?, ?, ?, ?, ?)",
+                (tenant_id, institution_id, name, status, utc_now()),
+            )
+        return tenant_id
 
     def create_account(self, institution_id: str, name: str, currency: str, bucket_kind: str = "cash") -> str:
         account_id = str(uuid4())
@@ -208,6 +217,20 @@ class WorkflowService:
             self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "POLICY_EVALUATED", correlation_id, snapshot_id, canonical_json(dict(intent)), canonical_json({"decision": decision.value, "reasons": reasons}))
             return {"policy_snapshot_id": snapshot_id, "decision": decision.value, "reasons": reasons, "required_checks": policy.required_checks, "expires_at": expires, "approving_principals": principals, "policy_version": policy.version}
 
+    def build_approval_envelope(self, institution_id: str, transfer_intent_id: str, policy_snapshot_id: str, approver_user_id: str, decision: str, reason: str, *, expires_at: str | None = None) -> dict:
+        payload = {
+            "institution_id": institution_id,
+            "transfer_intent_id": transfer_intent_id,
+            "policy_snapshot_id": policy_snapshot_id,
+            "approver_user_id": approver_user_id,
+            "decision": decision,
+            "reason": reason,
+            "expires_at": expires_at or utc_now(),
+        }
+        approval_digest = sha256_json(payload)
+        payload["approval_digest"] = approval_digest
+        return payload
+
     def route_transfer(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str) -> dict:
         with self.db.transaction() as conn:
             intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
@@ -240,13 +263,16 @@ class WorkflowService:
             self._store_audit(conn, institution_id, actor_user_id, "transfer_intent", transfer_intent_id, "ROUTED", correlation_id, quote_id, None, canonical_json({"route_id": route_id, "reasons": reasons}))
             return {"selected_route": {"route_id": route_id, "provider_name": provider_name, "fee_minor": fee_minor, "liquidity_available_minor": liquidity_available_minor, "risk_rating": route_risk}, "quote_id": quote_id, "quote_fresh": True, "reasons": reasons, "policy_decision": policy_decision, "requires_approval": requires_approval}
 
-    def approve(self, institution_id: str, transfer_intent_id: str, approver_user_id: str, decision: ApprovalDecision, reason: str, policy_snapshot_id: str, correlation_id: str) -> dict:
+    def approve(self, institution_id: str, transfer_intent_id: str, approver_user_id: str, decision: ApprovalDecision, reason: str, policy_snapshot_id: str, correlation_id: str, approval_digest: str | None = None, approval_expires_at: str | None = None) -> dict:
         with self.db.transaction() as conn:
             intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
             if not intent:
                 raise LookupError("intent not found")
             if intent["requestor_user_id"] == approver_user_id:
                 raise PermissionError("self-approval is not allowed")
+            expected = self.build_approval_envelope(institution_id, transfer_intent_id, policy_snapshot_id, approver_user_id, decision.value, reason, expires_at=approval_expires_at)["approval_digest"]
+            if approval_digest is not None and approval_digest != expected:
+                raise ValueError("approval envelope mismatch")
             conn.execute("INSERT INTO approvals (approval_id, transfer_intent_id, approver_user_id, decision, reason, policy_snapshot_id, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(uuid4()), transfer_intent_id, approver_user_id, decision.value, reason, policy_snapshot_id, utc_now()))
             next_state = TransferState.APPROVED.value if decision == ApprovalDecision.APPROVE else TransferState.REJECTED.value
             conn.execute("UPDATE transfer_intents SET state=?, updated_at=? WHERE transfer_intent_id=?", (next_state, utc_now(), transfer_intent_id))
