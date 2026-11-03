@@ -13,8 +13,21 @@ resource "aws_kms_key" "app" {
   deletion_window_in_days = 30
 }
 
+resource "aws_kms_key" "signing" {
+  description             = "${local.name} isolated signing key"
+  deletion_window_in_days = 30
+}
+
 resource "aws_s3_bucket" "evidence" {
   bucket_prefix = "${local.name}-evidence-"
+}
+
+resource "aws_s3_bucket_public_access_block" "evidence" {
+  bucket                  = aws_s3_bucket.evidence.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
 resource "aws_s3_bucket_versioning" "evidence" {
@@ -32,11 +45,26 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "evidence" {
   }
 }
 
+resource "aws_s3_bucket_lifecycle_configuration" "evidence" {
+  bucket = aws_s3_bucket.evidence.id
+  rule {
+    id     = "evidence-retention"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = var.evidence_noncurrent_retention_days
+    }
+    expiration {
+      days = var.evidence_retention_days
+    }
+  }
+}
+
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_hostnames = true
   enable_dns_support   = true
-  tags = { Name = local.name }
+  tags                 = { Name = local.name }
 }
 
 resource "aws_internet_gateway" "main" {
@@ -49,7 +77,7 @@ resource "aws_subnet" "public" {
   cidr_block              = var.public_subnet_cidrs[count.index]
   availability_zone       = data.aws_availability_zones.available.names[count.index % length(data.aws_availability_zones.available.names)]
   map_public_ip_on_launch = true
-  tags = { Name = "${local.name}-public-${count.index + 1}" }
+  tags                    = { Name = "${local.name}-public-${count.index + 1}" }
 }
 
 resource "aws_subnet" "private" {
@@ -57,7 +85,7 @@ resource "aws_subnet" "private" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = var.private_subnet_cidrs[count.index]
   availability_zone = data.aws_availability_zones.available.names[count.index % length(data.aws_availability_zones.available.names)]
-  tags = { Name = "${local.name}-private-${count.index + 1}" }
+  tags              = { Name = "${local.name}-private-${count.index + 1}" }
 }
 
 resource "aws_eip" "nat" {
@@ -72,7 +100,10 @@ resource "aws_nat_gateway" "main" {
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
-  route { cidr_block = "0.0.0.0/0" gateway_id = aws_internet_gateway.main.id }
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.main.id
+  }
 }
 
 resource "aws_route_table_association" "public" {
@@ -83,7 +114,10 @@ resource "aws_route_table_association" "public" {
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
-  route { cidr_block = "0.0.0.0/0" nat_gateway_id = aws_nat_gateway.main.id }
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.main.id
+  }
 }
 
 resource "aws_route_table_association" "private" {
@@ -96,25 +130,60 @@ resource "aws_security_group" "alb" {
   name        = "${local.name}-alb"
   description = "ALB security group"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 80 to_port = 80 protocol = "tcp" cidr_blocks = ["0.0.0.0/0"] }
-  ingress { from_port = 443 to_port = 443 protocol = "tcp" cidr_blocks = ["0.0.0.0/0"] }
-  egress  { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = var.allowed_egress_cidrs }
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = var.allowed_egress_cidrs
+  }
 }
 
 resource "aws_security_group" "app" {
   name        = "${local.name}-app"
   description = "App security group"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = var.container_port to_port = var.container_port protocol = "tcp" security_groups = [aws_security_group.alb.id] }
-  egress  { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = var.allowed_egress_cidrs }
+  ingress {
+    from_port       = var.container_port
+    to_port         = var.container_port
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = var.allowed_egress_cidrs
+  }
 }
 
 resource "aws_security_group" "db" {
   name        = "${local.name}-db"
   description = "DB security group"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 5432 to_port = 5432 protocol = "tcp" security_groups = [aws_security_group.app.id] }
-  egress  { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = var.allowed_egress_cidrs }
+  ingress {
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = var.allowed_egress_cidrs
+  }
 }
 
 resource "aws_db_subnet_group" "db" {
@@ -125,7 +194,7 @@ resource "aws_db_subnet_group" "db" {
 resource "aws_db_instance" "postgres" {
   identifier                 = "${local.name}-postgres"
   engine                     = "postgres"
-  engine_version             = "16.4"
+  engine_version             = "17.7"
   instance_class             = "db.t4g.micro"
   allocated_storage          = 20
   db_name                    = "nexus"
@@ -134,7 +203,7 @@ resource "aws_db_instance" "postgres" {
   port                       = 5432
   publicly_accessible        = false
   skip_final_snapshot        = true
-  backup_retention_period    = 7
+  backup_retention_period    = var.db_backup_retention_days
   deletion_protection        = false
   multi_az                   = false
   storage_encrypted          = true
@@ -144,23 +213,86 @@ resource "aws_db_instance" "postgres" {
   auto_minor_version_upgrade = true
 }
 
+
+
 resource "aws_ecs_cluster" "app" {
   name = local.name
 }
 
+resource "aws_route53_zone" "main" {
+  count = var.enable_https ? 1 : 0
+  name  = "example.invalid"
+}
+
+resource "aws_acm_certificate" "app" {
+  count             = var.enable_https ? 1 : 0
+  domain_name       = "app.example.invalid"
+  validation_method = "DNS"
+}
+
+resource "aws_wafv2_web_acl" "app" {
+  count = var.enable_https ? 1 : 0
+  name  = "${local.name}-waf"
+  scope = "REGIONAL"
+  default_action {
+    allow {}
+  }
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "${local.name}-waf"
+    sampled_requests_enabled   = true
+  }
+  rule {
+    name     = "AWSManagedCommon"
+    priority = 1
+    override_action {
+      none {}
+    }
+    statement {
+      managed_rule_group_statement {
+        vendor_name = "AWS"
+        name        = "AWSManagedRulesCommonRuleSet"
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${local.name}-common"
+      sampled_requests_enabled   = true
+    }
+  }
+}
+resource "aws_sqs_queue" "workflow" {
+  count                      = var.enable_sqs_workflow_queue ? 1 : 0
+  name                       = "${local.name}-workflow"
+  visibility_timeout_seconds = 120
+  message_retention_seconds  = 345600
+  kms_master_key_id          = aws_kms_key.app.arn
+}
+
+resource "aws_iam_policy" "workflow_queue" {
+  count = var.enable_sqs_workflow_queue ? 1 : 0
+  name  = "${local.name}-workflow-queue"
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      { Effect = "Allow", Action = ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = [aws_sqs_queue.workflow[0].arn] }
+    ]
+  })
+}
+
 resource "aws_ecs_task_definition" "app" {
   family                   = local.name
-  requires_compatibilities  = ["FARGATE"]
+  requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "512"
   memory                   = "1024"
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
-  container_definitions    = jsonencode([
+  container_definitions = jsonencode([
     {
-      name      = var.project_name
-      image     = var.app_image
-      essential = true
+      name         = var.project_name
+      image        = var.app_image
+      essential    = true
       portMappings = [{ containerPort = var.container_port, hostPort = var.container_port, protocol = "tcp" }]
       environment = [
         { name = "NEXUS_DATABASE_PATH", value = "/tmp/nexus.sqlite3" },
@@ -177,7 +309,7 @@ resource "aws_ecs_task_definition" "app" {
         options = {
           awslogs-group         = aws_cloudwatch_log_group.app.name
           awslogs-region        = var.aws_region
-          awslogs-stream-prefix  = "app"
+          awslogs-stream-prefix = "app"
         }
       }
     }
@@ -187,7 +319,7 @@ resource "aws_ecs_task_definition" "app" {
 resource "aws_ecs_service" "app" {
   name                               = local.name
   cluster                            = aws_ecs_cluster.app.id
-  task_definition                   = aws_ecs_task_definition.app.arn
+  task_definition                    = aws_ecs_task_definition.app.arn
   desired_count                      = var.desired_count
   launch_type                        = "FARGATE"
   enable_execute_command             = true
@@ -195,8 +327,8 @@ resource "aws_ecs_service" "app" {
   deployment_minimum_healthy_percent = 50
   deployment_maximum_percent         = 200
   network_configuration {
-    subnets         = aws_subnet.private[*].id
-    security_groups = [aws_security_group.app.id]
+    subnets          = aws_subnet.private[*].id
+    security_groups  = [aws_security_group.app.id]
     assign_public_ip = false
   }
   load_balancer {
@@ -204,26 +336,26 @@ resource "aws_ecs_service" "app" {
     container_name   = var.project_name
     container_port   = var.container_port
   }
-  depends_on = [aws_lb_listener.http]
+  depends_on = [aws_lb_listener.http_forward, aws_lb_listener.http_redirect, aws_lb_listener.https]
 }
 
 resource "aws_iam_role" "ecs_execution" {
   name = "${local.name}-ecs-execution"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17",
+    Version   = "2012-10-17",
     Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
 
 resource "aws_iam_role_policy_attachment" "ecs_execution" {
   role       = aws_iam_role.ecs_execution.name
-  policy_arn  = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
 resource "aws_iam_role" "ecs_task" {
   name = "${local.name}-ecs-task"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17",
+    Version   = "2012-10-17",
     Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
@@ -256,10 +388,16 @@ resource "aws_cloudwatch_log_group" "app" {
 
 resource "aws_lb" "app" {
   name               = replace(local.name, "_", "-")
-  load_balancer_type  = "application"
+  load_balancer_type = "application"
   internal           = false
   security_groups    = [aws_security_group.alb.id]
   subnets            = aws_subnet.public[*].id
+}
+
+resource "aws_wafv2_web_acl_association" "app" {
+  count        = var.enable_https ? 1 : 0
+  resource_arn = aws_lb.app.arn
+  web_acl_arn  = aws_wafv2_web_acl.app[0].arn
 }
 
 resource "aws_lb_target_group" "app" {
@@ -277,10 +415,38 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
-resource "aws_lb_listener" "http" {
+resource "aws_lb_listener" "http_forward" {
+  count             = var.enable_https ? 0 : 1
   load_balancer_arn = aws_lb.app.arn
   port              = 80
   protocol          = "HTTP"
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
+  }
+}
+
+resource "aws_lb_listener" "http_redirect" {
+  count             = var.enable_https ? 1 : 0
+  load_balancer_arn = aws_lb.app.arn
+  port              = 80
+  protocol          = "HTTP"
+  default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  count             = var.enable_https ? 1 : 0
+  load_balancer_arn = aws_lb.app.arn
+  port              = 443
+  protocol          = "HTTPS"
+  certificate_arn   = var.acm_certificate_arn
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app.arn

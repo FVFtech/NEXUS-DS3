@@ -1,41 +1,47 @@
-# NEXUS
+# NEXUS Terraform Baseline
 
-NEXUS is an institutional dual-rail financial operating system for AWS deployment.
+This directory contains the AWS baseline for phase 7.
 
-This repository includes:
-- a functioning financial backend with double-entry accounting
-- policy, approval, compliance, and reconciliation workflows
-- deterministic test provider execution with duplicate/delayed response handling
-- a working institutional console
-- AWS infrastructure as code
-- automated tests and operational documentation
-- a non-custodial default posture with explicit custody boundaries
+## What it provisions
+- VPC with public and private subnets
+- ALB in public subnets
+- ECS/Fargate service in private subnets
+- RDS PostgreSQL in private subnets
+- KMS keys for application and signing uses
+- S3 evidence bucket with versioning and lifecycle retention
+- SQS workflow queue for async delivery
+- Secrets Manager placeholders for runtime secrets
+- CloudWatch logging and basic WAF/HTTPS wiring
 
-## Quick start
+## Environment files
+- `examples/dev.tfvars.example` is the template.
+- Copy it to `dev.tfvars`, `staging.tfvars`, or `prod.tfvars` and replace placeholder values.
+- Do not commit real secrets, passwords, tokens, or private keys.
 
+## Suggested state handling
+- Use an S3 backend with DynamoDB locking for shared environments.
+- Keep state isolated per environment and account.
+- Store backend settings in a non-secret `backend.hcl` file or equivalent CI config; do not hardcode credentials.
+
+## Validation
 ```bash
-python -m nexus.cli seed
-python -m nexus.cli serve
+terraform init -backend=false
+terraform fmt -recursive
+terraform validate
+terraform plan -var-file=examples/dev.tfvars.example
 ```
 
-## Test
+If you use OpenTofu, substitute `tofu` for `terraform` in the same commands.
 
-```bash
-python -m unittest discover -s tests
-```
+## Plan/apply flow
+1. Populate the environment tfvars file.
+2. Run `terraform init -backend=false` for local validation, or `terraform init -backend-config=backend.hcl` when using remote state.
+3. Run `terraform fmt -recursive` and `terraform validate`.
+4. Review `terraform plan -var-file=<env>.tfvars`.
+5. Apply only after approval.
 
-## Runtime notes
-
-- Monetary amounts are stored as integer minor units.
-- The first release is non-custodial by default.
-- OIDC is designed as a pluggable boundary; local development can use the built-in session auth mode.
-- Blockchain adapters are isolated and optional; the first slice works without blockchain dependencies.
-
-## Infrastructure
-
-See `infra/terraform/README.md` for the AWS deployment baseline.
-
-
-## Terraform
-
-See `infra/terraform/README.md` and `infra/terraform/examples/dev.tfvars.example`.
+## Rollback
+- Revert the ECS task definition to the last known good image.
+- Keep schema changes backward-compatible when possible.
+- Restore RDS from backup or PITR when schema rollback is unsafe.
+- Disable ALB traffic and drain tasks before incompatible changes.
