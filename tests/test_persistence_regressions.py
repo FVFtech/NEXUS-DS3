@@ -119,7 +119,8 @@ class PostgreSQLPersistenceTests(StorageContract,unittest.TestCase):
         self.admin.execute(sql.SQL('CREATE ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT').format(sql.Identifier(self.role)))
         u=urlsplit(PG_URL)
         def url(options):
-            return urlunsplit((u.scheme,u.netloc,u.path,urlencode([*parse_qsl(u.query),('options',options)]),u.fragment))
+            from urllib.parse import quote
+            return urlunsplit((u.scheme,u.netloc,u.path,urlencode([*parse_qsl(u.query),('options',options)], quote_via=quote),u.fragment))
         migration_url=url('-c search_path='+self.schema)
         settings=Settings(Path('/unused'),'test-key','op','pw',database_url=migration_url)
         self.migration_db=Database(settings,migrate=True)
