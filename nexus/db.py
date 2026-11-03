@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS outbox_messages (
 
 class Database:
     def __init__(self, settings: Settings):
+        settings.validate_runtime()
         self.settings = settings
         self.path = settings.database_path
         self.path.parent.mkdir(parents=True, exist_ok=True)

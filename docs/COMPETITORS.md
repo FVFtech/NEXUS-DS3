@@ -1,5 +1,7 @@
 # Competitor Review
 
+Internal research hypotheses — not substantiated investor claims. The source names below lack dated URLs/extracts, a reproducible search method and an exhaustive comparison. Their currency and the comparisons have not been independently verified. See [CLAIMS.md](CLAIMS.md#investor-material-evidence-review) for claim-specific substantiation requirements. Do not present these hypotheses as market leadership, customer traction or evidence of being “first”. External distribution of a brief requires the EXT-10 and EXT-11 [readiness gates](READINESS.md).
+
 ## Attributable sources reviewed
 - Fireblocks: official site and digital asset infrastructure pages.
 - Coinbase Prime: official product and docs.

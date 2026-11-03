@@ -1,0 +1,525 @@
+{
+  "schema_version": 1,
+  "inspected_commit": "c4efb8240ca89b30e5baa6507c59dfacfff1efc9",
+  "dependencies": [
+    {
+      "id": "EXT-01",
+      "item": "Bank, payment-scheme or sponsor-bank access (ACH, FedNow, SWIFT or others)",
+      "why_external": "Participation, contracts, credentials and scheme certification belong to the institution and its providers",
+      "blocks": "Live bank rails, ISO 20022 connectivity",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "README.md",
+        "docs/INTEGRATIONS.md",
+        "nexus/adapters.py",
+        "tests/test_phase5_external_adapters.py"
+      ],
+      "evidence_scope_and_limitations": "PaymentRail labels and DeterministicPaymentAdapter exercise simulated requests only; sponsor_name/network_access fields are not institution participation, contracts, credentials, certification or live ISO 20022 evidence. README defers live sandbox integration.",
+      "responsible_owner": null,
+      "required_next_external_action": "Obtain institution/provider participation and sponsorship agreements, authorized credentials and scheme certification; qualify each intended rail and ISO 20022 exchange with provider-confirmed results.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "README.md": "What is implemented; What is verified; What is deferred; Runtime notes",
+        "docs/INTEGRATIONS.md": "External integrations; Notes and limitations",
+        "nexus/adapters.py": "PaymentRail; DeterministicPaymentAdapter; DeterministicTestAdapter; DeterministicEvmAdapter.authorize_contract/request_signature",
+        "tests/test_phase5_external_adapters.py": "Phase5ExternalAdapterTests (deterministic payment/EVM adapter tests)"
+      },
+      "requirements": [
+        {
+          "id": "EXT-01-R01",
+          "requirement": "Institution and provider participation",
+          "acceptance_evidence": "Executed participation/sponsorship agreement identifiers, named legal entities and authorized rails, geographies and environments."
+        },
+        {
+          "id": "EXT-01-R02",
+          "requirement": "Commercial and operational terms",
+          "acceptance_evidence": "Reviewed service scope, settlement/finality rules, reconciliation, returns/recalls, liability, incident contacts and termination/access-revocation obligations."
+        },
+        {
+          "id": "EXT-01-R03",
+          "requirement": "Credential and access qualification",
+          "acceptance_evidence": "Provider-approved access and credential provisioning/rotation records by environment; reference secret identifiers only, never credential values."
+        },
+        {
+          "id": "EXT-01-R04",
+          "requirement": "Scheme and message certification",
+          "acceptance_evidence": "Provider/scheme acceptance for each applicable ACH, FedNow, SWIFT or other rail and ISO 20022 message profile/version; document authorized exclusions."
+        },
+        {
+          "id": "EXT-01-R05",
+          "requirement": "Provider-confirmed end-to-end results",
+          "acceptance_evidence": "Executed intended-environment submit, reject, duplicate, delayed response and reconciliation results with provider references; distinguish sandbox from live settlement."
+        }
+      ]
+    },
+    {
+      "id": "EXT-02",
+      "item": "Sanctions-data and identity-verification vendor contracts",
+      "why_external": "Commercial agreements and vendor onboarding",
+      "blocks": "Production screening beyond list-based matching",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "nexus/compliance.py",
+        "tests/test_phase4_policy_compliance_routing.py",
+        "docs/RISK.md"
+      ],
+      "evidence_scope_and_limitations": "ComplianceEngine checks whether a memo contains 'sanctions' and creates a review case. No sanctions feed, list-matching implementation, identity-verification integration, vendor contract or onboarding evidence was found.",
+      "responsible_owner": null,
+      "required_next_external_action": "Execute sanctions-data and identity-verification agreements and vendor onboarding; qualify production screening coverage, freshness, escalation and identity checks.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "nexus/compliance.py": "ComplianceEngine.assess",
+        "tests/test_phase4_policy_compliance_routing.py": "Phase4PolicyComplianceRoutingTests.test_compliance_fails_closed_on_sensitive_input",
+        "docs/RISK.md": "Risks; Mitigations (requirements, not executed assessments)"
+      },
+      "requirements": [
+        {
+          "id": "EXT-02-R01",
+          "requirement": "Sanctions-data commercial rights",
+          "acceptance_evidence": "Executed sanctions-data agreement identifier covering permitted production use, list/geography coverage, update delivery, availability, retention and redistribution rights."
+        },
+        {
+          "id": "EXT-02-R02",
+          "requirement": "Identity-verification commercial rights",
+          "acceptance_evidence": "Executed identity-verification agreement and completed vendor onboarding for the intended entities, populations, jurisdictions and environment."
+        },
+        {
+          "id": "EXT-02-R03",
+          "requirement": "Data protection and vendor risk",
+          "acceptance_evidence": "Approved security/privacy due diligence, data-processing and transfer terms, subprocessor disclosures, retention/deletion and breach notification obligations."
+        },
+        {
+          "id": "EXT-02-R04",
+          "requirement": "Production screening qualification",
+          "acceptance_evidence": "Executed coverage/freshness, outage/stale-feed, positive/negative matching, false-positive review, escalation and case-evidence tests; a memo keyword or list matcher is insufficient."
+        },
+        {
+          "id": "EXT-02-R05",
+          "requirement": "Identity-verification qualification",
+          "acceptance_evidence": "Intended-tenant end-to-end identity decision, failure/manual review and replay/error tests, permitted use and monitored service-level evidence."
+        }
+      ]
+    },
+    {
+      "id": "EXT-03",
+      "item": "Legal structure and licensing for tokenized deposits, stablecoins and RWAs",
+      "why_external": "Counsel must determine which licenses, registrations and securities, banking or digital-asset regimes apply, by jurisdiction",
+      "blocks": "Any mainnet or customer-value issuance",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "docs/PRD.md",
+        "docs/BOUNDARIES.md",
+        "docs/RISK.md"
+      ],
+      "evidence_scope_and_limitations": "Non-custodial design and legal-exposure requirements are internal scope statements; no jurisdiction-specific counsel determination, licensing/registration or issuance structure evidence was found. No token issuance implementation was found.",
+      "responsible_owner": null,
+      "required_next_external_action": "Have counsel determine the entity/product structure and applicable regimes for each jurisdiction and asset; obtain required licenses, registrations and issuance approvals, or a documented exclusion.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "docs/PRD.md": "Scope; Workflows; Non-goals; Acceptance criteria",
+        "docs/BOUNDARIES.md": "Trust boundaries; Data classifications",
+        "docs/RISK.md": "Risks; Mitigations (requirements, not executed assessments)"
+      },
+      "requirements": [
+        {
+          "id": "EXT-03-R01",
+          "requirement": "Entity, product and asset structure",
+          "acceptance_evidence": "Counsel-reviewed legal entities, deposit/stablecoin/RWA rights, redemption, ownership, custody and issuance structure for the exact product."
+        },
+        {
+          "id": "EXT-03-R02",
+          "requirement": "Jurisdiction and regulatory determination",
+          "acceptance_evidence": "Counsel determination identifying applicable securities, banking and digital-asset regimes for each intended jurisdiction, audience and activity."
+        },
+        {
+          "id": "EXT-03-R03",
+          "requirement": "Licenses and registrations",
+          "acceptance_evidence": "Applicable issued licenses/registrations/permissions with scope and validity, or a counsel-supported determination that a specific requirement does not apply."
+        },
+        {
+          "id": "EXT-03-R04",
+          "requirement": "Issuance and customer restrictions",
+          "acceptance_evidence": "Reviewed controls for issuance/redemption, eligibility, disclosures, transfer restrictions and ongoing regulatory obligations before any customer-value or mainnet issuance."
+        }
+      ]
+    },
+    {
+      "id": "EXT-04",
+      "item": "Independent smart-contract audit",
+      "why_external": "Third-party review",
+      "blocks": "Mainnet deployment",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "nexus/adapters.py",
+        "tests/test_phase5_external_adapters.py",
+        "README.md"
+      ],
+      "evidence_scope_and_limitations": "The EVM adapter and contract method allowlist are deterministic Python simulation. No deployable smart-contract source, contract deployment script, deployed address/version record or independent audit report was found. Commit/branch titles do not establish implementation.",
+      "responsible_owner": null,
+      "required_next_external_action": "Identify the intended contract source/version and chain; commission an independent audit, resolve findings and obtain a final report covering the deployed artifacts.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "nexus/adapters.py": "PaymentRail; DeterministicPaymentAdapter; DeterministicTestAdapter; DeterministicEvmAdapter.authorize_contract/request_signature",
+        "tests/test_phase5_external_adapters.py": "Phase5ExternalAdapterTests (deterministic payment/EVM adapter tests)",
+        "README.md": "What is implemented; What is verified; What is deferred; Runtime notes"
+      },
+      "requirements": [
+        {
+          "id": "EXT-04-R01",
+          "requirement": "Auditable contract artifact inventory",
+          "acceptance_evidence": "Exact source commit, dependency/build/compiler versions, reproducible bytecode hashes, intended networks and role/upgrade configuration; no invented contract source."
+        },
+        {
+          "id": "EXT-04-R02",
+          "requirement": "Independent audit engagement and scope",
+          "acceptance_evidence": "Executed independent reviewer engagement identifier and scope covering the actual contracts, privileged paths and dependencies, including exclusions."
+        },
+        {
+          "id": "EXT-04-R03",
+          "requirement": "Findings and remediation",
+          "acceptance_evidence": "Independent final report with findings, severity, remediation commits, retest and explicit disposition of remaining risks."
+        },
+        {
+          "id": "EXT-04-R04",
+          "requirement": "Release-to-audit correspondence",
+          "acceptance_evidence": "Reviewed mapping from proposed release source/bytecode and deployment/role configuration to the audited artifacts and environment."
+        }
+      ]
+    },
+    {
+      "id": "EXT-05",
+      "item": "Independent ZK circuit and proving-system audit",
+      "why_external": "Third-party review",
+      "blocks": "Any reliance on Phase 7",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "infra/terraform/README.md",
+        "docs/VERIFICATION.md"
+      ],
+      "evidence_scope_and_limitations": "The only explicit Phase 7 implementation reference found describes an AWS Terraform baseline. No ZK circuits, prover/verifier, proving keys, setup ceremony, Phase 7 ZK acceptance criteria or independent ZK audit was found. This mismatch does not establish an exclusion.",
+      "responsible_owner": null,
+      "required_next_external_action": "Resolve the intended Phase 7 scope; obtain an independent circuit and proving-system audit with remediation for exact artifacts before any reliance on Phase 7. A documented decision excluding Phase 7 from an action cannot qualify Phase 7 reliance.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "infra/terraform/README.md": "Phase 7 baseline introduction; Validation; Plan/apply flow; Rollback",
+        "docs/VERIFICATION.md": "Acceptance criteria; Verification rubric (criteria, not run evidence)"
+      },
+      "requirements": [
+        {
+          "id": "EXT-05-R01",
+          "requirement": "Defined Phase 7 audit scope",
+          "acceptance_evidence": "Documented actual Phase 7 scope and inventory of circuit, prover/verifier, constraints, dependencies and security assumptions; resolve the existing AWS/ZK scope mismatch."
+        },
+        {
+          "id": "EXT-05-R02",
+          "requirement": "Proving parameters and setup",
+          "acceptance_evidence": "Proving-system versions, parameters/key hashes and any required setup/ceremony records with approved identifiers and documented trust assumptions."
+        },
+        {
+          "id": "EXT-05-R03",
+          "requirement": "Independent cryptographic review",
+          "acceptance_evidence": "Independent final audit covering circuit soundness, constraints, prover/verifier integration, public inputs, setup and applicable failure modes for exact artifacts."
+        },
+        {
+          "id": "EXT-05-R04",
+          "requirement": "Remediation and release correspondence",
+          "acceptance_evidence": "Independent retest, finding disposition and correspondence to the exact relying build/environment. Excluding Phase 7 cannot authorize reliance on it."
+        }
+      ]
+    },
+    {
+      "id": "EXT-06",
+      "item": "Penetration test and security assessment",
+      "why_external": "Independent testers",
+      "blocks": "Production launch",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "THREAT_MODEL.md",
+        "docs/RISK.md",
+        "tests/test_phase8_console_security.py",
+        "tests/test_phase9_security_controls.py"
+      ],
+      "evidence_scope_and_limitations": "Threat models and internal authorization, approval and redaction tests are implementation evidence; no independent penetration-test or security-assessment report, engagement or remediation sign-off was found.",
+      "responsible_owner": null,
+      "required_next_external_action": "Commission independent penetration testing and security assessment of the target build/environment; remediate findings and retain retest and acceptance evidence.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "THREAT_MODEL.md": "Trust boundaries; Key threats; Controls",
+        "docs/RISK.md": "Risks; Mitigations (requirements, not executed assessments)",
+        "tests/test_phase8_console_security.py": "Phase8ConsoleSecurityTests (HTTP provenance/authorization checks)",
+        "tests/test_phase9_security_controls.py": "Phase9SecurityControlsTests.test_approval_is_bound_to_exact_request_and_expires; test_redacts_secrets_and_pii"
+      },
+      "requirements": [
+        {
+          "id": "EXT-06-R01",
+          "requirement": "Authorized assessment engagement",
+          "acceptance_evidence": "Independent tester engagement and rules of engagement, target systems/environments, permitted methods, data handling and explicit test authorization."
+        },
+        {
+          "id": "EXT-06-R02",
+          "requirement": "Assessment coverage",
+          "acceptance_evidence": "Independent report covering applicable API/browser authorization, tenancy, OIDC, dependencies, infrastructure, secrets and financial workflow abuse paths, with limitations."
+        },
+        {
+          "id": "EXT-06-R03",
+          "requirement": "Remediation and independent retest",
+          "acceptance_evidence": "Finding register tied to fixes, independent retest of material findings and reviewed residual-risk acceptance for the target build/environment."
+        },
+        {
+          "id": "EXT-06-R04",
+          "requirement": "Production security acceptance",
+          "acceptance_evidence": "Recorded security acceptance identifying accountable approvers, dates, exact release scope and unresolved findings; internal test success is not independent approval."
+        }
+      ]
+    },
+    {
+      "id": "EXT-07",
+      "item": "Identity provider tenant and end-to-end OIDC qualification",
+      "why_external": "Customer-side configuration",
+      "blocks": "Browser login in production",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "nexus/config.py",
+        "nexus/security.py",
+        "nexus/api.py",
+        "README.md"
+      ],
+      "evidence_scope_and_limitations": "Settings expose NEXUS_OIDC_ISSUER/CLIENT_ID/CLIENT_SECRET, but observed browser login uses local sessions. No authorization-code callback/token validation flow, configured customer tenant or end-to-end OIDC qualification evidence was found. README defers provider hookup.",
+      "responsible_owner": null,
+      "required_next_external_action": "Configure the customer IdP tenant and registered client; implement and qualify browser redirects, callback, token/issuer/audience validation, tenant/role mapping, logout and negative cases in the intended environment.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "nexus/config.py": "Settings.openid_issuer/openid_client_id/openid_client_secret; Settings.from_env",
+        "nexus/security.py": "SessionClaims; new_session_token; parse_session_token",
+        "nexus/api.py": "RequestHandler.do_GET (/login, /healthz); RequestHandler.do_POST (/auth/login, /auth/login-ui)",
+        "README.md": "What is implemented; What is verified; What is deferred; Runtime notes"
+      },
+      "requirements": [
+        {
+          "id": "EXT-07-R01",
+          "requirement": "Customer-owned tenant and client",
+          "acceptance_evidence": "Customer authorization and intended issuer/tenant/client registration, approved redirect/logout URIs, environments and secret/certificate references without secret values."
+        },
+        {
+          "id": "EXT-07-R02",
+          "requirement": "Protocol and identity controls",
+          "acceptance_evidence": "Implemented and reviewed authorization-code flow, PKCE/state/nonce, issuer/audience/signature/time validation, role/tenant binding and session/logout handling."
+        },
+        {
+          "id": "EXT-07-R03",
+          "requirement": "Intended-tenant end-to-end qualification",
+          "acceptance_evidence": "Executed intended-browser/tenant login/logout and negative tests for replay, wrong issuer/audience/tenant, expired tokens, access denial and role changes."
+        },
+        {
+          "id": "EXT-07-R04",
+          "requirement": "Identity operational approval",
+          "acceptance_evidence": "Customer acceptance of MFA/access policy, provisioning/deprovisioning, client credential rotation, outage/recovery and incident ownership."
+        }
+      ]
+    },
+    {
+      "id": "EXT-08",
+      "item": "AWS account, IAM, network, restore, failover and load testing",
+      "why_external": "Needs the target account and separate authorization",
+      "blocks": "Cloud deployment",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "infra/terraform/README.md",
+        "infra/terraform/main.tf",
+        "infra/terraform/variables.tf",
+        "docs/AWS.md",
+        "RUNBOOKS.md"
+      ],
+      "evidence_scope_and_limitations": "Terraform and operational plans exist, but no target-account authorization, applied-state evidence, IAM/network qualification or executed restore/failover/load results were found. The ECS task uses /tmp/nexus.sqlite3; RDS is provisioned in code but not the application's configured store. RDS multi_az is false and production recovery targets remain to be set. Infrastructure code proves no deployment.",
+      "responsible_owner": null,
+      "required_next_external_action": "Obtain target-account authorization; qualify IAM/network/secrets and durable application storage; agree production RTO/RPO and execute restore, failover and representative load tests with retained results.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "infra/terraform/README.md": "Phase 7 baseline introduction; Validation; Plan/apply flow; Rollback",
+        "infra/terraform/main.tf": "aws_ecs_task_definition.app; aws_db_instance.postgres; aws_iam_role/role_policy; aws_kms_key.signing; aws_security_group resources",
+        "infra/terraform/variables.tf": "environment; allowed_egress_cidrs; desired_count; enable_https",
+        "docs/AWS.md": "Region and network assumptions; Security and signing; Recovery targets; Capacity and scaling; Validation",
+        "RUNBOOKS.md": "Recovery; Transfer failure"
+      },
+      "requirements": [
+        {
+          "id": "EXT-08-R01",
+          "requirement": "Target-account authorization",
+          "acceptance_evidence": "Explicit authorization identifying AWS account, region, environment, scope, change/cost constraints and intended build; no provisioning is implied by templates."
+        },
+        {
+          "id": "EXT-08-R02",
+          "requirement": "IAM, network and secret validation",
+          "acceptance_evidence": "Authorized target-account results for least privilege, execution/runtime identities, private networking/egress, TLS, secrets and key access with no exposed credentials."
+        },
+        {
+          "id": "EXT-08-R03",
+          "requirement": "Durable application storage and backups",
+          "acceptance_evidence": "Evidence the actual application uses approved durable storage, encryption and backup/retention controls; provisioning an unused RDS instance does not satisfy this."
+        },
+        {
+          "id": "EXT-08-R04",
+          "requirement": "Restore and recovery objectives",
+          "acceptance_evidence": "Approved RTO/RPO and executed restore/PITR drill with measured recovery and integrity/reconciliation results for the target environment."
+        },
+        {
+          "id": "EXT-08-R05",
+          "requirement": "Failover qualification",
+          "acceptance_evidence": "Executed failure/restart/failover and queue/reconciliation tests demonstrating preserved data and no unintended duplicate financial side effects."
+        },
+        {
+          "id": "EXT-08-R06",
+          "requirement": "Representative load and operations",
+          "acceptance_evidence": "Executed representative load/capacity results with limits, alerting, rollback, incident response and operational acceptance evidence."
+        }
+      ]
+    },
+    {
+      "id": "EXT-09",
+      "item": "Custody, key-ceremony and signer governance for contract roles",
+      "why_external": "Organizational policy and people",
+      "blocks": "Clawback and admin roles",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "docs/PRD.md",
+        "docs/TECH.md",
+        "infra/terraform/main.tf",
+        "nexus/adapters.py"
+      ],
+      "evidence_scope_and_limitations": "Non-custodial defaults, a Terraform signing-key resource and simulated signature requests do not establish organizational signer policy, a key ceremony or contract role assignments. No clawback contract or approved governance evidence was found.",
+      "responsible_owner": null,
+      "required_next_external_action": "Approve custody and signer governance, segregation of duties, role/quorum assignments, key ceremony, recovery, rotation and revocation; retain ceremony and role-assignment evidence for the intended contracts.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "docs/PRD.md": "Scope; Workflows; Non-goals; Acceptance criteria",
+        "docs/TECH.md": "Recommended baseline stack; AWS baseline notes",
+        "infra/terraform/main.tf": "aws_ecs_task_definition.app; aws_db_instance.postgres; aws_iam_role/role_policy; aws_kms_key.signing; aws_security_group resources",
+        "nexus/adapters.py": "PaymentRail; DeterministicPaymentAdapter; DeterministicTestAdapter; DeterministicEvmAdapter.authorize_contract/request_signature"
+      },
+      "requirements": [
+        {
+          "id": "EXT-09-R01",
+          "requirement": "Custody and signer policy",
+          "acceptance_evidence": "Organizational approval of custody model, asset/key control, separation of duties and accountable governance roles for the intended contracts."
+        },
+        {
+          "id": "EXT-09-R02",
+          "requirement": "Role and quorum design",
+          "acceptance_evidence": "Approved signer identities/role matrix, thresholds, privileged/clawback/upgrade powers, transaction approval and emergency-access policy; simulated allowlists are insufficient."
+        },
+        {
+          "id": "EXT-09-R03",
+          "requirement": "Key ceremony",
+          "acceptance_evidence": "Authorized ceremony procedure and completion record with approved custody/key identifiers, participant attestations and resulting public role assignments; no private keys in the repository."
+        },
+        {
+          "id": "EXT-09-R04",
+          "requirement": "Signer lifecycle and recovery",
+          "acceptance_evidence": "Approved and rehearsed backup/recovery, rotation, revocation, compromise response, signer departure and periodic role/access review."
+        }
+      ]
+    },
+    {
+      "id": "EXT-10",
+      "item": "Regulatory determination and counsel review of investor materials",
+      "why_external": "Legal judgments",
+      "blocks": "Any external distribution of the brief",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "docs/CLAIMS.md",
+        "docs/PRD.md"
+      ],
+      "evidence_scope_and_limitations": "No investor brief, applicable regulatory determination or counsel review/distribution approval was found. General legal-exposure requirements do not qualify investor materials.",
+      "responsible_owner": null,
+      "required_next_external_action": "Identify the exact brief/version and audience/jurisdictions; obtain counsel's regulatory determination, review of claims/disclosures and documented external-distribution approval.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "docs/CLAIMS.md": "Claims to validate; Unknowns; Unverified items; Investor-material evidence review",
+        "docs/PRD.md": "Scope; Workflows; Non-goals; Acceptance criteria"
+      },
+      "requirements": [
+        {
+          "id": "EXT-10-R01",
+          "requirement": "Exact materials and distribution scope",
+          "acceptance_evidence": "Version/hash of the actual brief and supplements, intended audience, jurisdictions and proposed channels; no absent brief may be approved by inference."
+        },
+        {
+          "id": "EXT-10-R02",
+          "requirement": "Regulatory determination",
+          "acceptance_evidence": "Counsel determination of the applicable offering/marketing/distribution regimes, restrictions and required filings or permissions for that scope."
+        },
+        {
+          "id": "EXT-10-R03",
+          "requirement": "Counsel review and disclosures",
+          "acceptance_evidence": "Counsel review of claims, risks, disclosures, projections and required legends, tied to the exact materials and substantiation record."
+        },
+        {
+          "id": "EXT-10-R04",
+          "requirement": "Distribution approval and change control",
+          "acceptance_evidence": "Documented authorized approval for the exact version/audience/jurisdictions, permitted changes and re-review conditions. This record does not itself distribute anything."
+        }
+      ]
+    },
+    {
+      "id": "EXT-11",
+      "item": "Sourced market data, customer evidence and pilot results",
+      "why_external": "Facts that do not exist in the repo",
+      "blocks": "Market-size, traction and \"first\" claims",
+      "status": "NOT VERIFIED",
+      "evidence_references": [
+        "docs/COMPETITORS.md",
+        "docs/CLAIMS.md",
+        "docs/VERIFICATION.md",
+        "tests/test_phase10_vertical_slice.py"
+      ],
+      "evidence_scope_and_limitations": "Competitor notes name official pages without source URLs, dated extracts or an exhaustive comparison; they explicitly leave customer counts, revenue and market share unverified. Pilot-path acceptance criteria and synthetic vertical-slice tests are not customer or pilot results. No sourced market dataset, customer evidence or executed external pilot report was found. The comparison notes are now explicitly labeled internal unverified hypotheses; claim-specific evidence requirements are recorded in docs/CLAIMS.md. No investor brief or supported numerical market, traction or priority claim was found.",
+      "responsible_owner": null,
+      "required_next_external_action": "Collect attributable dated market sources with methodology, permissioned customer/traction records and independently reviewable pilot results; substantiate each market-size, traction and priority claim or remove it.",
+      "verification_date": null,
+      "qualification": null,
+      "evidence_sections": {
+        "docs/COMPETITORS.md": "Attributable sources reviewed; Honest market gaps; Unverified items",
+        "docs/CLAIMS.md": "Claims to validate; Unknowns; Unverified items; Investor-material evidence review",
+        "docs/VERIFICATION.md": "Acceptance criteria; Verification rubric (criteria, not run evidence)",
+        "tests/test_phase10_vertical_slice.py": "Phase10VerticalSliceTests.setUp; test_first_vertical_slice_end_to_end (local synthetic fixture)"
+      },
+      "requirements": [
+        {
+          "id": "EXT-11-R01",
+          "requirement": "Market-data provenance and methodology",
+          "acceptance_evidence": "Attributable dated primary sources, geography/category/time definitions, calculations, assumptions and uncertainty for each market-size figure."
+        },
+        {
+          "id": "EXT-11-R02",
+          "requirement": "Customer and traction substantiation",
+          "acceptance_evidence": "Permissioned dated customer/usage/revenue records with paid/trial and active/inactive distinctions, definitions, review and permission to cite; no synthetic records."
+        },
+        {
+          "id": "EXT-11-R03",
+          "requirement": "Executed pilot results",
+          "acceptance_evidence": "Authorized real pilot protocol, participant scope, environment/build, run dates, measured outcomes, limitations and independently reviewable evidence with permission to cite."
+        },
+        {
+          "id": "EXT-11-R04",
+          "requirement": "Priority and comparison substantiation",
+          "acceptance_evidence": "Dated scoped landscape search, novelty criteria, primary product sources and independently reviewed comparison supporting any first/unique claim; qualify or remove unsupported wording."
+        },
+        {
+          "id": "EXT-11-R05",
+          "requirement": "Examples, forecasts and publication review",
+          "acceptance_evidence": "Hypothetical/synthetic labels for examples; forecast periods, assumptions and uncertainty for projections; claim-to-source mapping and approved version/distribution review."
+        }
+      ]
+    }
+  ]
+}

@@ -25,6 +25,9 @@ NEXUS is built to support:
 - `RUNBOOKS.md` — recovery, deployment, and operator actions
 - `STATUS.md` — implemented vs deferred scope
 - `docs/` — mirrored documentation set for publishing and review
+- [External dependency register](docs/EXTERNAL_DEPENDENCIES.md) — evidence, limitations and next external actions for all 11 dependencies
+- [Readiness gates](docs/READINESS.md) and [Phase 7 report](docs/PHASE7_REPORT.md) — scoped qualification checks and current dependency statuses
+- [Compliance requirement contracts](docs/COMPLIANCE_REQUIREMENTS.md) — 49 evidence requirements and unsigned agreement/review templates for EXT-01 through EXT-11
 
 ## What is implemented
 
@@ -76,6 +79,9 @@ python -m unittest discover -s tests -v
 ```
 
 ## Runtime notes
+
+- This build supports local simulation (`dev`, `development`, `local`, `test`, `ci`) only; other environment labels fail before database initialization. External qualification cannot replace missing integration/storage implementations.
+- `NEXUS_ALLOW_DEV_SESSION_LOGIN=0` disables local password login; it does not enable an OIDC provider.
 
 - Monetary amounts are stored as integer minor units.
 - The default posture is non-custodial.

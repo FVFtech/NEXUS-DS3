@@ -295,6 +295,7 @@ resource "aws_ecs_task_definition" "app" {
       essential    = true
       portMappings = [{ containerPort = var.container_port, hostPort = var.container_port, protocol = "tcp" }]
       environment = [
+        { name = "NEXUS_ENVIRONMENT", value = var.environment },
         { name = "NEXUS_DATABASE_PATH", value = "/tmp/nexus.sqlite3" },
         { name = "NEXUS_APP_NAME", value = "NEXUS" },
         { name = "NEXUS_ALLOW_DEV_SESSION_LOGIN", value = "0" }

@@ -20,6 +20,14 @@ class Settings:
     openid_client_id: str | None = None
     openid_client_secret: str | None = None
 
+    @property
+    def local_login_enabled(self) -> bool:
+        return self.allow_dev_session_login and self.environment.strip().lower() in {'dev', 'development', 'local', 'test', 'ci'}
+
+    def validate_runtime(self) -> None:
+        if self.environment.strip().lower() not in {'dev', 'development', 'local', 'test', 'ci'}:
+            raise ValueError('This build supports local simulation only. Sandbox/testnet/staging/production/mainnet require implemented integrations, durable storage and external qualification; environment labels cannot authorize them.')
+
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
@@ -31,7 +39,7 @@ class Settings:
             app_name=os.getenv("NEXUS_APP_NAME", "NEXUS"),
             environment=os.getenv("NEXUS_ENVIRONMENT", "dev"),
             timezone=os.getenv("NEXUS_TIMEZONE", "UTC"),
-            allow_dev_session_login=os.getenv("NEXUS_ALLOW_DEV_SESSION_LOGIN", "1") not in {"0", "false", "False"},
+            allow_dev_session_login=os.getenv("NEXUS_ALLOW_DEV_SESSION_LOGIN", "1").strip().lower() in {"1", "true", "yes", "on"},
             openid_issuer=os.getenv("NEXUS_OIDC_ISSUER"),
             openid_client_id=os.getenv("NEXUS_OIDC_CLIENT_ID"),
             openid_client_secret=os.getenv("NEXUS_OIDC_CLIENT_SECRET"),

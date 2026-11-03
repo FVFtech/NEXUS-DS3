@@ -1,5 +1,7 @@
 # Status
 
+External capability readiness is tracked in the [canonical dependency register](docs/EXTERNAL_DEPENDENCIES.md) and [Phase 7 report](docs/PHASE7_REPORT.md). Implementation below does not satisfy external qualifications. Run the applicable [readiness gates](docs/READINESS.md) before enabling a gated capability.
+
 Implemented
 - Core backend workflow and audit trail
 - double-entry journal model

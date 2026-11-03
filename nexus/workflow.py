@@ -14,6 +14,7 @@ from .utils import canonical_json, sha256_json, utc_now
 
 class WorkflowService:
     def __init__(self, db, settings):
+        settings.validate_runtime()
         self.db = db
         self.settings = settings
         self.ledger = Ledger(db)
@@ -88,6 +89,8 @@ class WorkflowService:
         return {"institution_id": institution_id, "operator_id": operator_id, "approver_id": approver_id, "source_account_id": source, "destination_account_id": destination, "reserved_account_id": reserved}
 
     def login(self, email: str, password: str) -> dict | None:
+        if not self.settings.local_login_enabled:
+            return None
         from .security import password_hash, new_session_token
         with self.db.connect() as conn:
             row = conn.execute("SELECT * FROM users WHERE lower(email)=lower(?) AND status='ACTIVE'", (email,)).fetchone()
@@ -300,6 +303,7 @@ class WorkflowService:
             return {"reservation_id": reservation_id, "journal_id": journal_id}
 
     def execute(self, institution_id: str, transfer_intent_id: str, actor_user_id: str, correlation_id: str, duplicate_mode: bool = False, delay_mode: bool = False) -> dict:
+        self.settings.validate_runtime()
         with self.db.transaction() as conn:
             intent = conn.execute("SELECT * FROM transfer_intents WHERE transfer_intent_id=? AND institution_id=?", (transfer_intent_id, institution_id)).fetchone()
             if not intent:

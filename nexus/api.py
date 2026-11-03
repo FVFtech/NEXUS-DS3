@@ -92,7 +92,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 return self._json(200, {"ok": True})
             if path == "/login":
-                return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>OIDC-ready auth boundary; use POST /auth/login or the form below in local mode.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value=''><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
+                if not settings.local_login_enabled:
+                    return self._json(503, {"error": "local_login_disabled"})
+                return self._html(200, html_page("Login", f"<div class='card'><h1>Login</h1><p class='muted'>Local development login. External identity-provider login is not implemented.</p><form method='post' action='/auth/login-ui'><label>Email</label><input name='email' value='{settings.bootstrap_email}'><label>Password</label><input type='password' name='password' value=''><div style='margin-top:12px'><button>Sign in</button></div></form></div>"))
             session = self._session()
             if not session:
                 return self._json(HTTPStatus.UNAUTHORIZED, {"error": "unauthorized"})

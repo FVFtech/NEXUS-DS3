@@ -1,5 +1,7 @@
 # Verification Criteria and Rubric
 
+External qualification is recorded separately in the [dependency register](EXTERNAL_DEPENDENCIES.md). Run `python -m nexus.readiness --validate` for register/report consistency and the applicable [readiness gates](READINESS.md) for the exact target scope. Local acceptance tests do not satisfy external dependencies. See the [Phase 7 report](PHASE7_REPORT.md) for all 11 current statuses and missing evidence.
+
 ## Acceptance criteria
 - Phase 1 canonical ledger reserves funds, posts entries, and finalizes an approved transfer.
 - Policy and compliance checks route missing metadata to review or denial as designed.

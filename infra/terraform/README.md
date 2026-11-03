@@ -2,6 +2,10 @@
 
 This directory contains the AWS baseline for phase 7.
 
+This baseline is not evidence of deployment or operational qualification. See the [Phase 7 report](../../docs/PHASE7_REPORT.md) and [external dependency register](../../docs/EXTERNAL_DEPENDENCIES.md). Before a separately authorized apply, retain passing `cloud-deployment` and `phase7-reliance` [gate checks](../../docs/READINESS.md) for the exact target scope, together with any additional gates required by the intended capabilities. Register validation alone does not permit apply.
+
+The task definition now passes `var.environment` as `NEXUS_ENVIRONMENT`. The current local-simulation application rejects nonlocal runtime environments before initializing its SQLite database. This template change does not make RDS the application's backing store or qualify cloud operation; implement and qualify the intended runtime/storage/integrations before any nonlocal deployment. No apply was performed for this change.
+
 ## What it provisions
 - VPC with public and private subnets
 - ALB in public subnets
