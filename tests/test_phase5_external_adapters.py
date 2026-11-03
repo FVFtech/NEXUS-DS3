@@ -4,7 +4,6 @@ from __future__ import annotations
 import unittest
 
 from nexus.adapters import (
-    BlockchainIntegrationClass,
     BlockchainTransaction,
     DeterministicEvmAdapter,
     DeterministicPaymentAdapter,

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from helpers import approve_bound
+
 import tempfile
 import unittest
 from pathlib import Path
 
-from nexus.api import settings, db, svc
 from nexus.config import Settings
 from nexus.db import Database
 from nexus.domain import ApprovalDecision
@@ -45,12 +46,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(intent["state"], "RECEIVED")
         policy = self.svc.evaluate_policy_and_compliance(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-2")
         self.assertEqual(policy["decision"], "CLEAR")
-        approval = self.svc.approve(self.institution_id, intent["transfer_intent_id"], self.approver_id, ApprovalDecision.APPROVE, "ok", policy["policy_snapshot_id"], "corr-3")
+        approval = approve_bound(self.svc, self.institution_id, intent["transfer_intent_id"], self.approver_id, ApprovalDecision.APPROVE, "ok", policy["policy_snapshot_id"], "corr-3")
         self.assertEqual(approval["state"], "APPROVED")
         reservation = self.svc.reserve_funds(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-4")
         self.assertIn("reservation_id", reservation)
         exec1 = self.svc.execute(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-5")
         self.assertEqual(exec1["provider_status"], "ACCEPTED")
+        self.assertEqual(self.svc.reconcile(self.institution_id, self.operator_id, "accepted-only"), [])
+        self.svc.ingest_receipt(self.institution_id, exec1['provider_execution_id'], 'settled', {'finality_evidence':'synthetic-settlement'}, self.operator_id, 'settled')
         rec = self.svc.reconcile(self.institution_id, self.operator_id, "corr-6")
         self.assertTrue(rec)
 
@@ -79,4 +82,4 @@ class WorkflowTests(unittest.TestCase):
         }, "idem-self", "corr-s")
         policy = self.svc.evaluate_policy_and_compliance(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-ss")
         with self.assertRaises(PermissionError):
-            self.svc.approve(self.institution_id, intent["transfer_intent_id"], self.operator_id, ApprovalDecision.APPROVE, "nope", policy["policy_snapshot_id"], "corr-sss")
+            approve_bound(self.svc, self.institution_id, intent["transfer_intent_id"], self.operator_id, ApprovalDecision.APPROVE, "nope", policy["policy_snapshot_id"], "corr-sss")

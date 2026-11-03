@@ -25,7 +25,12 @@ class RuntimeReadinessTests(unittest.TestCase):
                 self.assertFalse(path.parent.exists())
 
     def test_service_cannot_bypass_runtime_guard(self):
-        settings = self.settings(Path('unused.sqlite3'), environment='production')
+        settings = Settings(
+            database_path=Path('unused.sqlite3'), session_signing_key='x' * 40,
+            bootstrap_email='test@nexus.local', bootstrap_password='test-password',
+            environment='production', allow_dev_session_login=False,
+            database_url='postgresql://runtime@database.invalid/nexus?sslmode=verify-full',
+        )
         with self.assertRaises(ValueError):
             WorkflowService(None, settings)
 

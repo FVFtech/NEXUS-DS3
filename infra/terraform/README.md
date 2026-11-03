@@ -1,51 +1,50 @@
-# NEXUS Terraform Baseline
+# NEXUS AWS deployment preparation
 
-This directory contains the AWS baseline for phase 7.
+These definitions prepare a private ECS/Fargate application, encrypted RDS PostgreSQL, HTTPS ALB, WAF, CloudWatch logging and an S3 evidence bucket. They are not a production qualification or authorization to deploy. No resources have been provisioned by this change.
 
-This baseline is not evidence of deployment or operational qualification. See the [Phase 7 report](../../docs/PHASE7_REPORT.md) and [external dependency register](../../docs/EXTERNAL_DEPENDENCIES.md). Before a separately authorized apply, retain passing `cloud-deployment` and `phase7-reliance` [gate checks](../../docs/READINESS.md) for the exact target scope, together with any additional gates required by the intended capabilities. Register validation alone does not permit apply.
+## Required inputs and activation boundary
 
-The task definition now passes `var.environment` as `NEXUS_ENVIRONMENT`. The current local-simulation application rejects nonlocal runtime environments before initializing its SQLite database. This template change does not make RDS the application's backing store or qualify cloud operation; implement and qualify the intended runtime/storage/integrations before any nonlocal deployment. No apply was performed for this change.
+* A reviewed container image pinned by digest and a validated ACM certificate in the deployment region. The former fake `example.invalid` certificate/zone were removed.
+* Explicit approved institutional client CIDRs and outbound HTTPS endpoint/proxy CIDRs. PostgreSQL egress is scoped to the database security group; unrestricted Internet egress is rejected. DNS resolution uses the VPC resolver.
+* An existing SNS topic with confirmed operational responders. Application target health, task availability and database storage alarms must be exercised end-to-end before activation.
+* Explicit trusted OIDC issuer, audience and HTTPS JWKS endpoint. Map issuer/subject to approved application users; JWT bearer verification is distinct from browser sign-in. The approval console browser authorization-code/PKCE flow is not implied by bearer-token support.
+* Two populated Secrets Manager secret ARNs: a runtime PostgreSQL DSN and an independent random session signing key. Values must not be put in Terraform variables, plans, logs or source control. Secret values remain outside Terraform state. Exact KMS ARNs authorize the ECS **execution role** to decrypt these secrets through Secrets Manager. The application role has no permission to retrieve the owner secret or administer IAM/KMS.
+* The runtime DSN must use a dedicated nonsuperuser, non-owner role and TLS verification (`sslmode=verify-full` and an approved RDS CA bundle). It must connect to this stack's RDS endpoint. The reviewed image includes `/app/infra/certs/rds-global-bundle.pem`, downloaded from the official AWS RDS truststore; its SHA-256 is checked during the image build. Review certificate rotation and rebuild before expiry. Do not use the RDS-managed `nexus_owner` credential as the runtime user.
+* Keep `desired_count = 0` until schema migration, role grants, identity integration, runtime secret population and restore testing have been verified. OIDC configuration, user mapping and institution-specific qualification are release prerequisites; disabling local login must never be circumvented to activate a nondevelopment service.
 
-## What it provisions
-- VPC with public and private subnets
-- ALB in public subnets
-- ECS/Fargate service in private subnets
-- RDS PostgreSQL in private subnets
-- KMS keys for application and signing uses
-- S3 evidence bucket with versioning and lifecycle retention
-- SQS workflow queue for async delivery
-- Secrets Manager placeholders for runtime secrets
-- CloudWatch logging and basic WAF/HTTPS wiring
+RDS manages the owner password in Secrets Manager. The owner secret ARN is output for the separately authorized migration operator; it is not supplied to the application. An authorized operator uses an isolated private administration path to run `python -m nexus.cli migrate` with the migration DSN, provision the runtime role/grants, and populate the runtime DSN secret through a secure secret-management workflow. Do not run migrations from the ordinary ECS task. See `infra/migrations/README.md` for actual migration commands and role grants.
 
-## Environment files
-- `examples/dev.tfvars.example` is the template.
-- Copy it to `dev.tfvars`, `staging.tfvars`, or `prod.tfvars` and replace placeholder values.
-- Do not commit real secrets, passwords, tokens, or private keys.
+## Validate and plan
 
-## Suggested state handling
-- Use an S3 backend with DynamoDB locking for shared environments.
-- Keep state isolated per environment and account.
-- Store backend settings in a non-secret `backend.hcl` file or equivalent CI config; do not hardcode credentials.
-
-## Validation
 ```bash
-terraform init -backend=false
-terraform fmt -recursive
+terraform init -backend=false -lockfile=readonly
+terraform fmt -check -recursive
 terraform validate
-terraform plan -var-file=examples/dev.tfvars.example
+# Substitute actual reviewed identifiers; the .example deliberately contains invalid placeholders.
+terraform plan -var-file=sandbox.tfvars -out=sandbox.tfplan
 ```
 
-If you use OpenTofu, substitute `tofu` for `terraform` in the same commands.
+Review region-specific RDS engine availability, AZ capacity, CIDRs, service quotas and costs before planning against an account. The stack defaults to engine major 17 so AWS selects its available supported minor. Provider versions and checksums remain locked. Store remote state in an encrypted, access-controlled backend with locking and a distinct state per account/environment.
 
-## Plan/apply flow
-1. Populate the environment tfvars file.
-2. Run `terraform init -backend=false` for local validation, or `terraform init -backend-config=backend.hcl` when using remote state.
-3. Run `terraform fmt -recursive` and `terraform validate`.
-4. Review `terraform plan -var-file=<env>.tfvars`.
-5. Apply only after approval.
+## Integrity and operations
 
-## Rollback
-- Revert the ECS task definition to the last known good image.
-- Keep schema changes backward-compatible when possible.
-- Restore RDS from backup or PITR when schema rollback is unsafe.
-- Disable ALB traffic and drain tasks before incompatible changes.
+* HTTPS is mandatory. Only port 443 accepts client traffic; no HTTP forward listener exists. TLS terminates at ALB, with private HTTP to the task. End-to-end internal TLS is a remaining qualification choice where mandated.
+* RDS storage encryption, forced TLS, seven-to-35-day backups, deletion protection, final snapshots and Terraform prevent-destroy protect data. Production enables Multi-AZ. PITR and restore exercises must be demonstrated in the target account.
+* S3 evidence has versioning, default COMPLIANCE Object Lock and TLS-only access; encryption overrides using another algorithm/key are denied. Retention is a legal/operational decision that must be approved before first apply. Existing buckets require a separately reviewed migration; do not assume an in-place replacement is safe.
+* The evidence bucket is an infrastructure destination. End-to-end independent audit export, legal hold operations, write verification and retention qualification are not implemented merely by creating it. The app role deliberately lacks S3 delete and signing permissions.
+* The unused symmetric “signing key” and disconnected workflow queue were removed. No signing authority or external message consumer is implied.
+* Tasks run nonroot with a read-only root filesystem, no Linux capabilities, bounded concurrency and `/readyz` health checks. Task replacement must not erase business data; all nondevelopment authoritative state is PostgreSQL.
+* Sandbox uses one NAT as an explicit cost choice and AZ outage dependency. Production creates one NAT per subnet/AZ; validate failover behavior and use appropriate endpoints where possible. CIDR rules alone do not filter hostnames; approve a proxy/endpoint strategy and verify ECR, logs and secret retrieval connectivity.
+* `enable_execute_command` is disabled. Use an explicitly authorized diagnostic path instead of assigning interactive production access by default.
+
+## Rotation, release and rollback
+
+Rotating an injected runtime secret requires task replacement after the new secret and database credential are coordinated. Review overlap and revoke the old credential only after verification. Do not print secret values in commands.
+
+For a release, back up and verify compatibility, run migrations with the migration identity, deploy the reviewed image, and validate health, permissions, reconciliation and restore evidence. Roll back to the prior task definition only when its schema remains compatible. Never automatically run a destructive down migration on financial data; use forward repair or restore into a separate verified instance. Cleanup or deletion requires explicit approval and separate changes to protection controls.
+
+References verified while preparing this change:
+* https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html
+* https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html
+* https://registry.terraform.io/providers/hashicorp/aws/5.100.0/docs/resources/db_instance
+* https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html

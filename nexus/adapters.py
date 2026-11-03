@@ -157,7 +157,7 @@ class OnchainEvidence:
 class DeterministicPaymentAdapter:
     def __init__(self, rail: PaymentRail, sponsor_name: str | None = None, network_access: bool = False, integration_class: PaymentIntegrationClass = PaymentIntegrationClass.SIMULATED):
         if integration_class is not PaymentIntegrationClass.SIMULATED or network_access:
-            raise ValueError('A deterministic adapter cannot claim sandbox/production integration or network access')
+            raise ValueError("A deterministic adapter cannot claim sandbox/production integration or network access")
         self.rail = rail
         self.sponsor_name = sponsor_name
         self.network_access = network_access

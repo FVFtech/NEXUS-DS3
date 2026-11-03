@@ -1,12 +1,17 @@
 {
-  "source_account_id": "treasury-usd",
-  "destination_account_id": "partner-usd",
-  "asset": "USD",
-  "amount": "25000.00",
-  "rail_preference": "bank",
-  "memo": "Invoice 1042",
-  "jurisdiction": "US",
-  "metadata": {
-    "travel_rule_complete": true
-  }
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NEXUS transfer intent",
+  "type": "object",
+  "required": ["source_account_id", "destination_account_id", "amount_minor", "currency"],
+  "properties": {
+    "institution_id": {"type": "string", "minLength": 1},
+    "source_account_id": {"type": "string", "minLength": 1},
+    "destination_account_id": {"type": "string", "minLength": 1},
+    "amount_minor": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "memo": {"type": "string", "maxLength": 2000},
+    "provider_hint": {"enum": ["deterministic-test"]},
+    "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 200}
+  },
+  "additionalProperties": false
 }

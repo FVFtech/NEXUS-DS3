@@ -1,0 +1,10 @@
+.git
+.env
+*.tfstate*
+*.tfvars
+.terraform
+var
+__pycache__
+*.pyc
+*.zip
+.venv

@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import hashlib
-import hmac
 import os
-from typing import Any
-from uuid import uuid4
 
-from .utils import sign_payload, verify_signature, utc_now
+from .utils import sign_payload, verify_signature
 
 
 SESSION_TTL_HOURS = 8
@@ -48,8 +45,11 @@ def parse_session_token(token: str, signing_key: str) -> SessionClaims | None:
     if not verify_signature(payload, signature, signing_key):
         return None
     try:
-        if datetime.fromisoformat(expires_at) <= datetime.now(timezone.utc):
+        issued = datetime.fromisoformat(issued_at)
+        expires = datetime.fromisoformat(expires_at)
+        now = datetime.now(timezone.utc)
+        if not issued.tzinfo or not expires.tzinfo or issued > now or expires <= now or expires <= issued:
             return None
-    except ValueError:
+    except (ValueError, TypeError):
         return None
     return SessionClaims(session_id, user_id, role, institution_id, issued_at, expires_at)

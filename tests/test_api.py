@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from http_transport import start_http
+
 import json
 import tempfile
 import unittest
@@ -33,28 +35,23 @@ class ApiTests(unittest.TestCase):
         api_mod.settings = test_settings
         api_mod.db = test_db
         api_mod.svc = test_svc
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), RequestHandler)
-        self.thread = Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        self.base, self.open_http = start_http(self, RequestHandler)
         login = self._post_json("/auth/login", {"email": "operator@nexus.local", "password": "demo-password"})
         approver_login = self._post_json("/auth/login", {"email": "approver@nexus.local", "password": "demo-password"})
         self.token = login["token"]
         self.approver_token = approver_login["token"]
 
     def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
         self.tmp.cleanup()
 
     def _post_json(self, path, payload, headers=None):
         req = Request(self.base + path, data=json.dumps(payload).encode(), method="POST", headers={"Content-Type": "application/json", **(headers or {})})
-        with urlopen(req, timeout=10) as resp:
+        with self.open_http(req, timeout=10) as resp:
             return json.loads(resp.read().decode())
 
     def _get(self, path, headers=None):
         req = Request(self.base + path, headers=headers or {})
-        with urlopen(req, timeout=10) as resp:
+        with self.open_http(req, timeout=10) as resp:
             return resp.status, resp.read().decode()
 
     def test_dashboard_and_transfer_flow(self):
@@ -76,9 +73,12 @@ class ApiTests(unittest.TestCase):
         }, headers=auth)
         intent_id = create["transfer_intent_id"]
         ev = self._post_json(f"/transfer-intents/{intent_id}/evaluate", {}, headers=auth)
-        ap = self._post_json(f"/transfer-intents/{intent_id}/approve", {"decision": "APPROVE", "reason": "ok", "policy_snapshot_id": ev["policy_snapshot_id"]}, headers=approver_auth)
+        envelope = self._post_json(f"/transfer-intents/{intent_id}/approval-envelope", {"decision":"APPROVE", "reason":"ok", "policy_snapshot_id":ev['policy_snapshot_id']}, headers=approver_auth)
+        ap = self._post_json(f"/transfer-intents/{intent_id}/approve", {"decision": "APPROVE", "reason": "ok", "policy_snapshot_id": ev["policy_snapshot_id"], "approval_digest":envelope["approval_digest"], "approval_expires_at":envelope["expires_at"]}, headers=approver_auth)
         rs = self._post_json(f"/transfer-intents/{intent_id}/reserve", {}, headers=auth)
         ex = self._post_json(f"/transfer-intents/{intent_id}/execute", {}, headers=auth)
+        self.assertEqual(ap["state"], "APPROVED")
+        self.assertIn("reservation_id", rs)
         self.assertEqual(ex["provider_status"], "ACCEPTED")
         self.assertEqual(self._get("/dashboard", headers=auth)[0], 200)
         self.assertEqual(self._get("/ledger", headers=auth)[0], 200)

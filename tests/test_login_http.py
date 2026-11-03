@@ -68,7 +68,7 @@ class LoginHttpTests(unittest.TestCase):
         for path, body, content_type in requests:
             with self.subTest(path=path):
                 status, headers, _ = self.request('POST', path, body, content_type)
-                self.assertEqual(status, 401)
+                self.assertEqual(status, 403)
                 self.assertNotIn('Set-Cookie', headers)
         self.assertEqual(self.session_count(), 0)
 
@@ -92,7 +92,7 @@ class LoginHttpTests(unittest.TestCase):
         self.assertEqual(headers['Location'], '/dashboard')
         self.assertIn('nexus_token=', headers['Set-Cookie'])
         self.assertIn('HttpOnly', headers['Set-Cookie'])
-        self.assertIn('SameSite=Lax', headers['Set-Cookie'])
+        self.assertIn('SameSite=Strict', headers['Set-Cookie'])
         self.assertEqual(self.session_count(), 1)
 
     def test_invalid_credentials_create_no_session(self):

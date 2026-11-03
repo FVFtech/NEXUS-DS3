@@ -11,6 +11,7 @@ class Role(str, Enum):
     OPERATOR = "Operator"
     APPROVER = "Approver"
     ADMIN = "Admin"
+    RECONCILER = "Reconciler"
 
 
 class TransferState(str, Enum):

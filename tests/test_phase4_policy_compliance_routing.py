@@ -1,13 +1,15 @@
 
 from __future__ import annotations
 
+from helpers import approve_bound
+
 import tempfile
 import unittest
 from pathlib import Path
 
 from nexus.config import Settings
 from nexus.db import Database
-from nexus.domain import ApprovalDecision, ComplianceDecision, TransferState
+from nexus.domain import ApprovalDecision, ComplianceDecision
 from nexus.workflow import WorkflowService
 
 
@@ -85,7 +87,7 @@ class Phase4PolicyComplianceRoutingTests(unittest.TestCase):
     def test_route_change_requires_new_approval_when_material_inputs_change(self):
         intent = self._intent(amount=2500)
         policy = self.svc.evaluate_policy_and_compliance(self.institution_id, intent['transfer_intent_id'], self.operator_id, 'corr-route-1')
-        self.svc.approve(self.institution_id, intent['transfer_intent_id'], self.approver_id, ApprovalDecision.APPROVE, 'ok', policy['policy_snapshot_id'], 'corr-route-2')
+        approve_bound(self.svc, self.institution_id, intent['transfer_intent_id'], self.approver_id, ApprovalDecision.APPROVE, 'ok', policy['policy_snapshot_id'], 'corr-route-2')
         baseline = self.svc.route_transfer(self.institution_id, intent['transfer_intent_id'], self.operator_id, 'corr-route-3')
         self.assertEqual(baseline['selected_route']['route_id'], 'bank-default')
         with self.db.transaction() as conn:

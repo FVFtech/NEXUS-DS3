@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+from helpers import approve_bound
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,7 +45,7 @@ class Phase3LifecycleTests(unittest.TestCase):
             "provider_hint": "deterministic-test",
         }, "idem-phase3", "corr-1")
         policy = self.svc.evaluate_policy_and_compliance(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-2")
-        self.svc.approve(self.institution_id, intent["transfer_intent_id"], self.approver_id, ApprovalDecision.APPROVE, "ok", policy["policy_snapshot_id"], "corr-3")
+        approve_bound(self.svc, self.institution_id, intent["transfer_intent_id"], self.approver_id, ApprovalDecision.APPROVE, "ok", policy["policy_snapshot_id"], "corr-3")
         self.svc.reserve_funds(self.institution_id, intent["transfer_intent_id"], self.operator_id, "corr-4")
         return intent["transfer_intent_id"]
 
@@ -70,6 +72,8 @@ class Phase3LifecycleTests(unittest.TestCase):
         intent_id = self._approved_intent()
         execution = self.svc.execute(self.institution_id, intent_id, self.operator_id, "corr-5")
         self.svc.ingest_receipt(self.institution_id, execution["provider_execution_id"], "ack", {"provider_reference": execution["provider_reference"], "event_type": "ack", "finality_evidence": "accepted"}, self.operator_id, "corr-6")
+        self.assertEqual(self.svc.reconcile(self.institution_id, self.operator_id, "accepted-only"), [])
+        self.svc.ingest_receipt(self.institution_id, execution['provider_execution_id'], 'settled', {'finality_evidence':'synthetic-settlement'}, self.operator_id, 'settled')
         first = self.svc.reconcile(self.institution_id, self.operator_id, "corr-7")
         second = self.svc.reconcile(self.institution_id, self.operator_id, "corr-8")
         self.assertEqual(len(first), 1)
@@ -78,6 +82,7 @@ class Phase3LifecycleTests(unittest.TestCase):
     def test_crash_recovery_resumes_without_duplicate_submission(self):
         intent_id = self._approved_intent()
         execution = self.svc.execute(self.institution_id, intent_id, self.operator_id, "corr-5", delay_mode=True)
+        self.assertEqual(execution["provider_status"], "PENDING")
         recovered = WorkflowService(self.db, self.settings)
         recovered.resume_pending_workflows()
         with self.db.connect() as conn:

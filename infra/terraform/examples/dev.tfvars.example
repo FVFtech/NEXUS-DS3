@@ -1,5 +1,15 @@
-aws_region = "us-east-1"
-environment = "dev"
-db_username = "nexus"
-db_password = "change-me-before-apply"
-app_image = "public.ecr.aws/docker/library/python:3.13-slim"
+# Replace identifiers with approved values. These are non-secret identifiers only.
+aws_region = "us-east-2"
+environment = "sandbox"
+app_image = "ACCOUNT.dkr.ecr.us-east-2.amazonaws.com/nexus@sha256:REVIEWED_IMAGE_DIGEST"
+acm_certificate_arn = "arn:aws:acm:us-east-2:ACCOUNT:certificate/VALIDATED_CERTIFICATE"
+database_url_secret_arn = "arn:aws:secretsmanager:us-east-2:ACCOUNT:secret:nexus/runtime-database-IDENTIFIER"
+session_signing_key_secret_arn = "arn:aws:secretsmanager:us-east-2:ACCOUNT:secret:nexus/session-key-IDENTIFIER"
+runtime_secret_kms_key_arns = ["arn:aws:kms:us-east-2:ACCOUNT:key/KEY_ID"]
+ingress_cidrs = ["203.0.113.10/32"]
+allowed_https_egress_cidrs = ["10.40.20.0/24"] # Your approved proxy/service endpoints, not a fictional usable destination.
+desired_count = 0
+oidc_issuer = "https://YOUR_APPROVED_IDENTITY_PROVIDER/"
+oidc_audience = "YOUR_NEXUS_API_AUDIENCE"
+oidc_jwks_url = "https://YOUR_APPROVED_IDENTITY_PROVIDER/.well-known/jwks.json"
+alarm_topic_arn = "arn:aws:sns:us-east-2:ACCOUNT:nexus-operations"

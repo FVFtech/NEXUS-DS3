@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from .domain import ComplianceDecision
-from .utils import utc_now
 
 
 @dataclass(slots=True)

@@ -1,15 +1,33 @@
+# Isolated local development only. Do not deploy these credentials or auth mode.
 services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: nexus_local
+      POSTGRES_PASSWORD: ${NEXUS_LOCAL_DB_PASSWORD:?Set a random local DB password}
+      POSTGRES_DB: nexus_local
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus_local -d nexus_local"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
   nexus:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      NEXUS_DATABASE_PATH: /var/lib/nexus/nexus.sqlite3
-      NEXUS_SESSION_SIGNING_KEY: dev-only-change-me
-      NEXUS_BOOTSTRAP_PASSWORD: demo-password
-      NEXUS_BOOTSTRAP_EMAIL: operator@nexus.local
-      NEXUS_BOOTSTRAP_ROLE: Admin
-    volumes:
-      - nexus-data:/var/lib/nexus
+      NEXUS_ENVIRONMENT: dev
+      NEXUS_DATABASE_URL: postgresql://nexus_local:${NEXUS_LOCAL_DB_PASSWORD:?Set a random local DB password}@postgres:5432/nexus_local
+      NEXUS_SESSION_SIGNING_KEY: ${NEXUS_SESSION_SIGNING_KEY:?Set a random signing key of at least 32 bytes}
+      NEXUS_ALLOW_DEV_SESSION_LOGIN: "1"
+      NEXUS_LIVE_RAILS_ENABLED: "0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 volumes:
-  nexus-data:
+  postgres-data:

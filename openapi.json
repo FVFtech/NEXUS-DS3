@@ -1,259 +1,1399 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "NEXUS DS3",
-    "version": "0.1.0",
-    "description": "Institutional dual-rail financial operating system"
+    "title": "NEXUS",
+    "version": "0.2.0",
+    "description": "Institution-scoped API. Production bearer authentication verifies operator-pinned OIDC issuer, dedicated API audience, required nexus:api scope, and pre-provisioned issuer/subject binding. Cookie-authenticated POST requests require X-CSRF-Token from /auth/csrf. Local password authentication and simulated provider observations are development-only. Browser OAuth authorization-code/PKCE login and live financial integrations are not implemented."
   },
   "paths": {
     "/healthz": {
       "get": {
-        "summary": "Health check",
+        "summary": "Liveness",
+        "security": [],
         "responses": {
           "200": {
-            "description": "ok"
-          }
-        }
-      }
-    },
-    "/auth/login": {
-      "post": {
-        "summary": "Create a session token",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string"
-                  },
-                  "password": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "email",
-                  "password"
-                ]
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "session"
+          },
+          "400": {
+            "description": "Invalid request"
           },
           "401": {
-            "description": "invalid credentials"
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
-    "/bootstrap": {
-      "post": {
-        "summary": "Seed demo data",
+    "/readyz": {
+      "get": {
+        "summary": "Database readiness",
+        "security": [],
         "responses": {
           "200": {
-            "description": "seeded"
-          }
-        }
-      }
-    },
-    "/transfer-intents": {
-      "post": {
-        "summary": "Create a transfer intent",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "institution_id": {
-                    "type": "string"
-                  },
-                  "source_account_id": {
-                    "type": "string"
-                  },
-                  "destination_account_id": {
-                    "type": "string"
-                  },
-                  "amount_minor": {
-                    "type": "integer"
-                  },
-                  "currency": {
-                    "type": "string"
-                  },
-                  "memo": {
-                    "type": "string"
-                  },
-                  "provider_hint": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "institution_id",
-                  "source_account_id",
-                  "destination_account_id",
-                  "amount_minor",
-                  "currency",
-                  "idempotency_key"
-                ]
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "created"
+          },
+          "400": {
+            "description": "Invalid request"
           },
           "401": {
-            "description": "unauthorized"
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
-    "/transfer-intents/{transfer_intent_id}/evaluate": {
-      "post": {
-        "summary": "Evaluate policy and compliance",
-        "parameters": [
-          {
-            "name": "transfer_intent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
+    "/login": {
+      "get": {
+        "summary": "Development login form; disabled outside dev/test",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "policy decision"
-          }
-        }
-      }
-    },
-    "/transfer-intents/{transfer_intent_id}/approve": {
-      "post": {
-        "summary": "Record approval",
-        "parameters": [
-          {
-            "name": "transfer_intent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "approval recorded"
-          }
-        }
-      }
-    },
-    "/transfer-intents/{transfer_intent_id}/reserve": {
-      "post": {
-        "summary": "Reserve funds",
-        "parameters": [
-          {
-            "name": "transfer_intent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "reservation created"
-          }
-        }
-      }
-    },
-    "/transfer-intents/{transfer_intent_id}/execute": {
-      "post": {
-        "summary": "Submit to the deterministic provider adapter",
-        "parameters": [
-          {
-            "name": "transfer_intent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "execution submitted"
-          }
-        }
-      }
-    },
-    "/reconciliation/run": {
-      "post": {
-        "summary": "Run reconciliation",
-        "responses": {
-          "200": {
-            "description": "reconciled"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
     "/dashboard": {
       "get": {
-        "summary": "Institution dashboard",
+        "summary": "Institution-scoped dashboard",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "html"
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
     "/ledger": {
       "get": {
-        "summary": "Ledger view",
+        "summary": "Institution-scoped ledger",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "html"
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
     "/audit": {
       "get": {
-        "summary": "Audit view",
+        "summary": "Institution-scoped audit",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "html"
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
           }
         }
       }
     },
     "/ops": {
       "get": {
-        "summary": "Operational health view",
+        "summary": "Institution-scoped ops",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "html"
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/tenants": {
+      "get": {
+        "summary": "Institution-scoped tenants",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "post": {
+        "summary": "Admin: create tenants in authenticated institution",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Development authentication; disabled outside dev/test",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login-ui": {
+      "post": {
+        "summary": "Development form login",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Redirect with HttpOnly session cookie"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "Development login disabled"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Revoke current persisted session",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/auth/csrf": {
+      "get": {
+        "summary": "Obtain session-bound X-CSRF-Token for cookie mutations",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/accounts": {
+      "post": {
+        "summary": "Admin: create accounts in authenticated institution",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "post": {
+        "summary": "Admin: create users in authenticated institution",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bootstrap": {
+      "post": {
+        "summary": "Development-only Admin demo bootstrap",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/transfer-intents": {
+      "post": {
+        "summary": "Admin/Operator: create idempotent transfer",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIntent"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Required here or in request body",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ]
+      }
+    },
+    "/transfer-intents/{transfer_id}": {
+      "get": {
+        "summary": "Institution-scoped transfer detail",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/workflow": {
+      "get": {
+        "summary": "Institution-scoped workflow evidence",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/evaluate": {
+      "post": {
+        "summary": "Evaluate policy and compliance",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/approval-envelope": {
+      "post": {
+        "summary": "Approver/Admin: prepare action-bound expiring approval",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalEnvelopeRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/approve": {
+      "post": {
+        "summary": "Approver/Admin: consume approval envelope",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/reserve": {
+      "post": {
+        "summary": "Reserve approved funds",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/execute": {
+      "post": {
+        "summary": "Execute reserved transfer once",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/route": {
+      "post": {
+        "summary": "Obtain simulated route quote",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/transfer-intents/{transfer_id}/cancel": {
+      "post": {
+        "summary": "Cancel safely before external submission",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "transfer_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/provider-executions/{execution_id}/receipts": {
+      "post": {
+        "summary": "Development-only Admin simulated provider observation",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "execution_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/reconciliation/run": {
+      "post": {
+        "summary": "Admin/Reconciler: reconcile independently observed settlement",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission or deployment gate denied"
+          },
+          "404": {
+            "description": "Not found in authenticated institution"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/controls/execution": {
+      "post": {
+        "summary": "Institution control; service-enforced roles and independent approval",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "paused",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Control recorded"
+          },
+          "400": {
+            "description": "Invalid request or policy conflict"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/controls/limits/propose": {
+      "post": {
+        "summary": "Institution control; service-enforced roles and independent approval",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "max_transfer_minor": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "daily_limit_minor": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "currency",
+                  "max_transfer_minor",
+                  "daily_limit_minor",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Control recorded"
+          },
+          "400": {
+            "description": "Invalid request or policy conflict"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/controls/limits/approve": {
+      "post": {
+        "summary": "Institution control; service-enforced roles and independent approval",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "proposal_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Control recorded"
+          },
+          "400": {
+            "description": "Invalid request or policy conflict"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       }
@@ -264,12 +1404,120 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "nexus_token"
+      }
+    },
+    "schemas": {
+      "Login": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferIntent": {
+        "type": "object",
+        "required": [
+          "source_account_id",
+          "destination_account_id",
+          "amount_minor",
+          "currency"
+        ],
+        "properties": {
+          "institution_id": {
+            "type": "string",
+            "description": "Must match authenticated institution"
+          },
+          "source_account_id": {
+            "type": "string"
+          },
+          "destination_account_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "memo": {
+            "type": "string"
+          },
+          "provider_hint": {
+            "type": "string",
+            "enum": [
+              "deterministic-test"
+            ]
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "ApprovalEnvelopeRequest": {
+        "type": "object",
+        "required": [
+          "decision",
+          "reason",
+          "policy_snapshot_id"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT",
+              "REQUEST_CHANGES"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "policy_snapshot_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApprovalRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApprovalEnvelopeRequest"
+          },
+          {
+            "type": "object",
+            "required": [
+              "approval_digest",
+              "approval_expires_at"
+            ],
+            "properties": {
+              "approval_digest": {
+                "type": "string"
+              },
+              "approval_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
       }
     }
-  },
-  "security": [
-    {
-      "bearerAuth": []
-    }
-  ]
+  }
 }
