@@ -9,3 +9,4 @@ NEXUS v1 must support:
 - reconciliation
 - institutional console
 - non-custodial default posture
+- auditable API contracts and state transitions

@@ -1,1 +1,275 @@
-{"openapi":"3.1.0","info":{"title":"NEXUS","version":"0.1.0"},"paths":{}}
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NEXUS DS3",
+    "version": "0.1.0",
+    "description": "Institutional dual-rail financial operating system"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Create a session token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "session"
+          },
+          "401": {
+            "description": "invalid credentials"
+          }
+        }
+      }
+    },
+    "/bootstrap": {
+      "post": {
+        "summary": "Seed demo data",
+        "responses": {
+          "200": {
+            "description": "seeded"
+          }
+        }
+      }
+    },
+    "/transfer-intents": {
+      "post": {
+        "summary": "Create a transfer intent",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "institution_id": {
+                    "type": "string"
+                  },
+                  "source_account_id": {
+                    "type": "string"
+                  },
+                  "destination_account_id": {
+                    "type": "string"
+                  },
+                  "amount_minor": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "memo": {
+                    "type": "string"
+                  },
+                  "provider_hint": {
+                    "type": "string"
+                  },
+                  "idempotency_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "institution_id",
+                  "source_account_id",
+                  "destination_account_id",
+                  "amount_minor",
+                  "currency",
+                  "idempotency_key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "created"
+          },
+          "401": {
+            "description": "unauthorized"
+          }
+        }
+      }
+    },
+    "/transfer-intents/{transfer_intent_id}/evaluate": {
+      "post": {
+        "summary": "Evaluate policy and compliance",
+        "parameters": [
+          {
+            "name": "transfer_intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "policy decision"
+          }
+        }
+      }
+    },
+    "/transfer-intents/{transfer_intent_id}/approve": {
+      "post": {
+        "summary": "Record approval",
+        "parameters": [
+          {
+            "name": "transfer_intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "approval recorded"
+          }
+        }
+      }
+    },
+    "/transfer-intents/{transfer_intent_id}/reserve": {
+      "post": {
+        "summary": "Reserve funds",
+        "parameters": [
+          {
+            "name": "transfer_intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "reservation created"
+          }
+        }
+      }
+    },
+    "/transfer-intents/{transfer_intent_id}/execute": {
+      "post": {
+        "summary": "Submit to the deterministic provider adapter",
+        "parameters": [
+          {
+            "name": "transfer_intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "execution submitted"
+          }
+        }
+      }
+    },
+    "/reconciliation/run": {
+      "post": {
+        "summary": "Run reconciliation",
+        "responses": {
+          "200": {
+            "description": "reconciled"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Institution dashboard",
+        "responses": {
+          "200": {
+            "description": "html"
+          }
+        }
+      }
+    },
+    "/ledger": {
+      "get": {
+        "summary": "Ledger view",
+        "responses": {
+          "200": {
+            "description": "html"
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "Audit view",
+        "responses": {
+          "200": {
+            "description": "html"
+          }
+        }
+      }
+    },
+    "/ops": {
+      "get": {
+        "summary": "Operational health view",
+        "responses": {
+          "200": {
+            "description": "html"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}
