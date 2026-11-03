@@ -1,32 +1,60 @@
 name: release
 
-    on:
-      push:
-        tags:
-          - 'v*'
+on:
+  push:
+    tags:
+      - 'v*'
 
-    jobs:
-      build-and-pack:
-        runs-on: ubuntu-latest
-        steps:
-          - uses: actions/checkout@v4
-          - uses: actions/setup-python@v5
-            with:
-              python-version: '3.14'
-          - name: Run tests
-            run: python -m unittest discover -s tests
-          - name: Build archive
-            run: python - <<'PY'
-import zipfile
-from pathlib import Path
-root = Path('.')
-with zipfile.ZipFile('CHRONOS-8-release.zip', 'w', compression=zipfile.ZIP_DEFLATED) as zf:
-    for path in sorted(root.rglob('*')):
-        if path.is_file() and '.git' not in path.parts:
-            zf.write(path, path.relative_to(root))
-PY
-          - uses: softprops/action-gh-release@v2
-            with:
-              files: CHRONOS-8-release.zip
-            env:
-              GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Run tests
+        run: python -m unittest discover -s tests
+
+      - name: Build release archive
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          root = Path('.')
+          with zipfile.ZipFile('CHRONOS-8-release.zip', 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+              for path in sorted(root.rglob('*')):
+                  if path.is_file() and '.git' not in path.parts:
+                      zf.write(path, path.relative_to(root))
+          PY
+
+      - name: Verify archive contents
+        run: |
+          python - <<'PY'
+          import zipfile
+          zf = zipfile.ZipFile('CHRONOS-8-release.zip')
+          if 'nexus/service.py' not in zf.namelist():
+              raise SystemExit('missing service module in release archive')
+          print('release_archive_ok')
+          PY
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CHRONOS-8-release.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
