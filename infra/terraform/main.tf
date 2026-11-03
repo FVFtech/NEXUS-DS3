@@ -185,15 +185,24 @@ resource "aws_ecs_task_definition" "app" {
 }
 
 resource "aws_ecs_service" "app" {
-  name            = local.name
-  cluster         = aws_ecs_cluster.app.id
-  task_definition = aws_ecs_task_definition.app.arn
-  desired_count   = var.desired_count
-  launch_type     = "FARGATE"
+  name                               = local.name
+  cluster                            = aws_ecs_cluster.app.id
+  task_definition                   = aws_ecs_task_definition.app.arn
+  desired_count                      = var.desired_count
+  launch_type                        = "FARGATE"
+  enable_execute_command             = true
+  health_check_grace_period_seconds  = 30
+  deployment_minimum_healthy_percent = 50
+  deployment_maximum_percent         = 200
   network_configuration {
     subnets         = aws_subnet.private[*].id
     security_groups = [aws_security_group.app.id]
     assign_public_ip = false
+  }
+  load_balancer {
+    target_group_arn = aws_lb_target_group.app.arn
+    container_name   = var.project_name
+    container_port   = var.container_port
   }
   depends_on = [aws_lb_listener.http]
 }

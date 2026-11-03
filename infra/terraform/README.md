@@ -34,3 +34,8 @@ python -m unittest discover -s tests
 ## Infrastructure
 
 See `infra/terraform/README.md` for the AWS deployment baseline.
+
+
+## Terraform
+
+See `infra/terraform/README.md` and `infra/terraform/examples/dev.tfvars.example`.

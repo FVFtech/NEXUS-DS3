@@ -1,0 +1,5 @@
+aws_region = "us-east-1"
+environment = "dev"
+db_username = "nexus"
+db_password = "change-me-before-apply"
+app_image = "public.ecr.aws/docker/library/python:3.13-slim"
