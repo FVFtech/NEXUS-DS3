@@ -1,3 +1,14 @@
-# Intellectual property: FVF LLC and FVF TECH
-# Code ownership review should include both controlling entities where supported.
-* @FVFtech @nexus-maintainers
+# FVF TECH owns the NEXUS codebase.
+# Only these two accounts are authorized ownership approvers.
+# Enforce with required code-owner reviews and no bypass actors on protected branches.
+# CODEOWNERS alone does not block pushes or repository transfers.
+* @FVFtech @FVF-GLOBAL
+
+# Explicitly protect the ownership declarations and their enforcement configuration.
+/.github/ @FVFtech @FVF-GLOBAL
+/policy/ @FVFtech @FVF-GLOBAL
+/OWNERSHIP.md @FVFtech @FVF-GLOBAL
+/LICENSE-NOTICE.md @FVFtech @FVF-GLOBAL
+/README.md @FVFtech @FVF-GLOBAL
+/THREAT_MODEL.md @FVFtech @FVF-GLOBAL
+/docs/THREAT_MODEL.md @FVFtech @FVF-GLOBAL
