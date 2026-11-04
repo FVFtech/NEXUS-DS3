@@ -1,4 +1,6 @@
 # NEXUS
+
+**Codebase owner:** FVF TECH. All rights reserved. Ownership changes require explicit FVF TECH authorization through `FVFtech` or `FVF-GLOBAL`; see [Ownership and control](OWNERSHIP.md).
 <img width="1536" height="1024" alt="file_0000000089348230b653fb4e98f28c73" src="https://github.com/user-attachments/assets/08c80fc5-f638-41fa-8d8c-fb16451b4971" />
 
 
