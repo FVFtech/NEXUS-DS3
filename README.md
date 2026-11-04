@@ -12,13 +12,16 @@
 ![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20in%20CI-4169E1?logo=postgresql&logoColor=white)
 ![Terraform](https://img.shields.io/badge/IaC-Terraform-844FBA?logo=terraform&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.162.0-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker&logoColor=white)
+[![Release validation](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/release.yml/badge.svg)](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/release.yml)
 ![Fintech](https://img.shields.io/badge/Fintech-0A2540)
 ![Blockchain](https://img.shields.io/badge/Blockchain-635BFF)
 ![Cybersecurity](https://img.shields.io/badge/Cybersecurity-006B75)
 ![AWS](https://img.shields.io/badge/AWS-232F3E?logo=amazonwebservices)
 ![ISO 20022](https://img.shields.io/badge/ISO_20022-005A9C)
 
-**Tags:** `nexus` · `digital-settlements` · `settlement-orchestration` · `institutional-finance` · `double-entry-accounting` · `transfer-controls` · `reconciliation` · `approval-workflows` · `tenant-isolation` · `iso-20022` · `blockchain` · `aws` · `terraform` · `postgresql` · `python`
+**Tags:** `nexus` · `digital-settlements` · `settlement-orchestration` · `institutional-finance` · `double-entry-accounting` · `transfer-controls` · `reconciliation` · `approval-workflows` · `tenant-isolation` · `iso-20022` · `blockchain` · `aws` · `terraform` · `postgresql` · `python` · `fastapi` · `docker` · `github-actions`
 
 NEXUS is a software platform under development for institutional financial operations, transfer controls, and settlement orchestration. Its architecture addresses the coordination of internal accounting, policy decisions, approvals, provider execution, and reconciliation across banking and blockchain integration boundaries.
 
