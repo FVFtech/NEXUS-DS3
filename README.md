@@ -3,7 +3,6 @@
 
 
 [![CI](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml/badge.svg)](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml)
-![Last commit](https://img.shields.io/github/last-commit/FVFtech/NEXUS-DS3/main?color=lightgrey)
 ![Version](https://img.shields.io/badge/version-0.2.0rc1-blue)
 ![Status](https://img.shields.io/badge/Status-Local%20Simulation%20%26%20Engineering%20Validation-orange)
 ![Production](https://img.shields.io/badge/Production%20Authorization-Not%20Granted-lightgrey)
