@@ -3,9 +3,11 @@
 
 
 [![CI](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml/badge.svg)](https://github.com/FVFtech/NEXUS-DS3/actions/workflows/ci.yml)
+![Last commit](https://img.shields.io/github/last-commit/FVFtech/NEXUS-DS3/main)
 ![Version](https://img.shields.io/badge/version-0.2.0rc1-blue)
 ![Status](https://img.shields.io/badge/Status-Local%20Simulation%20%26%20Engineering%20Validation-orange)
 ![Production](https://img.shields.io/badge/Production%20Authorization-Not%20Granted-lightgrey)
+![Production Qualification](https://img.shields.io/badge/Production%20Qualification-None-lightgrey)
 ![Live Connectivity](https://img.shields.io/badge/Live%20Connectivity-Blocked-lightgrey)
 ![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20in%20CI-4169E1?logo=postgresql&logoColor=white)
